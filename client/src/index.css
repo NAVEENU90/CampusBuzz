@@ -1,0 +1,28 @@
+@import url("https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap");
+
+@import "tailwindcss";
+
+@theme {
+  --color-campus-bg: #0F0F12;
+  --color-campus-card: #18181D;
+  --color-campus-primary: #8B5CF6;
+  --color-campus-hover: #7C3AED;
+  --color-campus-text: #F5F5F5;
+  --color-campus-muted: #A1A1AA;
+  --color-campus-border: #2A2A32;
+
+  --font-sans: "Inter", sans-serif;
+}
+
+body {
+  @apply bg-campus-bg text-campus-text font-sans antialiased;
+}
+
+button {
+  @apply cursor-pointer;
+}
+
+::selection {
+  background-color: #8B5CF6;
+  color: white;
+}
