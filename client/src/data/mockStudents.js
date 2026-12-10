@@ -1,0 +1,42 @@
+export const mockStudents = [
+  {
+    id: 1,
+    name: "Naveen U",
+    username: "naveen",
+    email: "naveen@example.com",
+    joinedAt: "2026-12-09",
+    isBlocked: false,
+  },
+  {
+    id: 2,
+    name: "Arjun Menon",
+    username: "arjun",
+    email: "arjun@example.com",
+    joinedAt: "2026-12-08",
+    isBlocked: false,
+  },
+  {
+    id: 3,
+    name: "Meera Nair",
+    username: "meera",
+    email: "meera@example.com",
+    joinedAt: "2026-12-07",
+    isBlocked: false,
+  },
+  {
+    id: 4,
+    name: "Rahul Raj",
+    username: "rahul",
+    email: "rahul@example.com",
+    joinedAt: "2026-12-06",
+    isBlocked: false,
+  },
+  {
+    id: 5,
+    name: "Adithya S",
+    username: "adithya",
+    email: "adithya@example.com",
+    joinedAt: "2026-12-05",
+    isBlocked: true,
+  },
+];

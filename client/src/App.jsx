@@ -1,36 +1,142 @@
-import { MessageCircle, ArrowRight } from "lucide-react";
+import { Routes, Route, Navigate, useLocation } from "react-router-dom";
+import { Toaster } from "react-hot-toast";
+
+// Authentication
+import Login from "./pages/auth/Login";
+import Register from "./pages/auth/Register";
+
+// Layouts
+import StudentLayout from "./components/layout/StudentLayout";
+import AdminLayout from "./components/layout/AdminLayout";
+
+// Student pages
+import Home from "./pages/student/Home";
+import Communities from "./pages/student/Communities";
+import CommunityDetails from "./pages/student/CommunityDetails";
+import PostDetails from "./pages/student/PostDetails";
+import Profile from "./pages/student/Profile";
+import Settings from "./pages/student/Settings";
+
+import CreatePostModal from "./components/posts/CreatePostModal";
+
+// Admin pages
+import AdminDashboard from "./pages/admin/Dashboard";
+import ManageStudents from "./pages/admin/ManageStudents";
+import ManagePosts from "./pages/admin/ManagePosts";
+import ManageCommunities from "./pages/admin/ManageCommunities";
+import AdminSettings from "./pages/admin/Settings";
+
+// Protected routes
+import ProtectedRoute from "./pages/auth/ProtectedRoute";
+import AdminRoute from "./pages/auth/AdminRoute";
 
 const App = () => {
+  const location = useLocation();
+
+  const isCreatePost = location.pathname === "/create-post";
+
   return (
-    <div className="min-h-screen flex items-center justify-center p-6">
+    <>
+      <Toaster
+        position="top-right"
+        containerStyle={{ zIndex: 200 }}
+        toastOptions={{
+          duration: 3000,
+          style: {
+            background: "#161B22",
+            color: "#F0F6FC",
+            border: "1px solid #30363D",
+            borderRadius: "12px",
+          },
+          success: {
+            iconTheme: {
+              primary: "#22C55E",
+              secondary: "#161B22",
+            },
+          },
+          error: {
+            iconTheme: {
+              primary: "#EF4444",
+              secondary: "#161B22",
+            },
+          },
+        }}
+      />
 
-      <div className="w-full max-w-md bg-campus-card border border-campus-border rounded-2xl p-8">
+      <Routes location={isCreatePost ? "/" : location}>
+        {/* AUTHENTICATION */}
 
-        <div className="w-14 h-14 bg-campus-primary rounded-xl flex items-center justify-center mb-6">
-          <MessageCircle size={28} className="text-white" />
-        </div>
+        <Route path="/login" element={<Login />} />
 
-        <h1 className="text-3xl font-bold mb-3">
-          Campus<span className="text-campus-primary">Buzz</span>
-        </h1>
+        <Route path="/register" element={<Register />} />
 
-        <p className="text-campus-muted leading-relaxed mb-6">
-          Your campus. Your communities. Your conversations.
-          Connect with students and explore what is happening
-          around your college.
-        </p>
+        {/* STUDENT ROUTES */}
 
-        <button className="w-full bg-campus-primary hover:bg-campus-hover text-white font-medium rounded-xl py-3 flex items-center justify-center gap-2 transition-colors">
-          Get Started
-          <ArrowRight size={18} />
-        </button>
+        <Route
+          element={
+            <ProtectedRoute>
+              <StudentLayout />
+            </ProtectedRoute>
+          }
+        >
+          <Route index element={<Home />} />
 
-        <p className="text-sm text-campus-muted text-center mt-5">
-          Project setup successful
-        </p>
+          <Route path="dashboard" element={<Navigate to="/" replace />} />
 
-      </div>
-    </div>
+          <Route path="communities" element={<Communities />} />
+
+          <Route path="communities/:id" element={<CommunityDetails />} />
+
+          <Route path="community/:id" element={<CommunityDetails />} />
+
+          <Route
+            path="explore"
+            element={<Navigate to="/communities" replace />}
+          />
+
+          <Route path="posts/:id" element={<PostDetails />} />
+
+          <Route path="post/:id" element={<PostDetails />} />
+
+          <Route path="profile" element={<Profile />} />
+
+          <Route path="settings" element={<Settings />} />
+        </Route>
+
+        {/* ADMIN ROUTES */}
+
+        <Route
+          path="/admin"
+          element={
+            <AdminRoute>
+              <AdminLayout />
+            </AdminRoute>
+          }
+        >
+          <Route index element={<AdminDashboard />} />
+
+          <Route path="dashboard" element={<Navigate to="/admin" replace />} />
+
+          <Route path="students" element={<ManageStudents />} />
+
+          <Route path="posts" element={<ManagePosts />} />
+
+          <Route path="communities" element={<ManageCommunities />} />
+
+          <Route path="settings" element={<AdminSettings />} />
+        </Route>
+
+        {/* FALLBACK */}
+
+        <Route path="*" element={<Navigate to="/" replace />} />
+      </Routes>
+
+      {isCreatePost && (
+        <ProtectedRoute>
+          <CreatePostModal />
+        </ProtectedRoute>
+      )}
+    </>
   );
 };
 

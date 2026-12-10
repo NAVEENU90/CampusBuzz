@@ -1,0 +1,58 @@
+export const mockPosts = [
+  {
+    id: 1,
+    community: "Coding",
+    communitySlug: "coding",
+    author: "naveen",
+    time: "2 hours ago",
+    createdAt: "2026-12-09T08:00:00Z",
+    title: "Anyone preparing for MERN stack interviews?",
+    content:
+      "I'm currently preparing for full-stack developer interviews. Is anyone interested in creating a study group to practise JavaScript, React and Node.js together?",
+    upvotes: 28,
+    downvotes: 4,
+    comments: 8,
+  },
+  {
+    id: 2,
+    community: "General",
+    communitySlug: "general",
+    author: "arjun",
+    time: "4 hours ago",
+    createdAt: "2026-12-09T06:00:00Z",
+    title: "Welcome to CampusBuzz!",
+    content:
+      "Finally, a place where students can discuss campus life, share ideas, ask questions and connect with each other.",
+    upvotes: 42,
+    downvotes: 3,
+    comments: 12,
+  },
+  {
+    id: 3,
+    community: "Placements",
+    communitySlug: "placements",
+    author: "meera",
+    time: "5 hours ago",
+    createdAt: "2026-12-09T05:00:00Z",
+    title: "Placement preparation resources",
+    content:
+      "Does anyone have useful resources for aptitude tests, technical interviews and HR rounds? Please share your recommendations.",
+    upvotes: 35,
+    downvotes: 2,
+    comments: 15,
+  },
+  {
+    id: 4,
+    community: "Academics",
+    communitySlug: "academics",
+    author: "rahul",
+    time: "6 hours ago",
+    createdAt: "2026-12-09T04:00:00Z",
+    title: "Study group for upcoming exams",
+    content:
+      "Looking for students interested in studying together for the upcoming semester exams.",
+    upvotes: 19,
+    downvotes: 1,
+    comments: 6,
+  },
+];
