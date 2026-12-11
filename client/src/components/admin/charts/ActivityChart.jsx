@@ -13,6 +13,14 @@ import {
 } from "../../ui/card";
 
 import {
+  Select,
+  SelectTrigger,
+  SelectValue,
+  SelectContent,
+  SelectItem,
+} from "../../ui/select";
+
+import {
   ChartContainer,
   ChartTooltip,
   ChartTooltipContent,
@@ -80,19 +88,25 @@ const ActivityChart = ({
               <CardDescription>Posts and comments over time</CardDescription>
             </div>
 
-            <select
-              aria-label="Activity date range"
-              value={days}
-              onChange={(event) => onDaysChange?.(Number(event.target.value))}
-              className="rounded-lg border
-                border-campus-border bg-campus-card
-                px-3 py-2 text-xs text-campus-text
-                outline-none focus:border-campus-primary"
+            <Select
+              value={String(days)}
+              onValueChange={(value) => onDaysChange(Number(value))}
             >
-              <option value={7}>Last 7 days</option>
-              <option value={30}>Last 30 days</option>
-              <option value={90}>Last 90 days</option>
-            </select>
+              <SelectTrigger
+                aria-label="Select date range"
+                className="w-[145px]"
+              >
+                <SelectValue />
+              </SelectTrigger>
+
+              <SelectContent align="end">
+                <SelectItem value="7">Last 7 days</SelectItem>
+
+                <SelectItem value="30">Last 30 days</SelectItem>
+
+                <SelectItem value="90">Last 90 days</SelectItem>
+              </SelectContent>
+            </Select>
           </div>
         </CardHeader>
 

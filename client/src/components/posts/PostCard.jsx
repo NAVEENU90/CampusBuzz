@@ -2,8 +2,6 @@ import { useState, useEffect, useRef } from "react";
 import { Link, useNavigate, useLocation } from "react-router-dom";
 import { ArrowFatUp, ArrowFatDown } from "@phosphor-icons/react";
 import {
-  ArrowUp,
-  ArrowDown,
   MessageCircle,
   Share2,
   MoreHorizontal,

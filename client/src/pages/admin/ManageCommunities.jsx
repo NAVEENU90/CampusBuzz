@@ -7,6 +7,14 @@ import NumberFlow from "@number-flow/react";
 import toast from "react-hot-toast";
 
 import {
+  Select,
+  SelectTrigger,
+  SelectValue,
+  SelectContent,
+  SelectItem,
+} from "../../components/ui/select";
+
+import {
   MessagesSquare,
   Users,
   Trophy,
@@ -454,16 +462,22 @@ const ManageCommunities = () => {
           )}
         </div>
 
-        <select
-          value={sort}
-          aria-label="Sort communities"
-          onChange={(event) => setSort(event.target.value)}
-          className="campus-input text-sm"
-        >
-          <option value="popular">Most members</option>
-          <option value="newest">Newest first</option>
-          <option value="name">Name A–Z</option>
-        </select>
+        <Select value={sort} onValueChange={setSort}>
+          <SelectTrigger
+            aria-label="Sort communities"
+            className="w-full sm:w-[180px]"
+          >
+            <SelectValue placeholder="Sort communities" />
+          </SelectTrigger>
+
+          <SelectContent align="end">
+            <SelectItem value="popular">Most popular</SelectItem>
+
+            <SelectItem value="newest">Newest first</SelectItem>
+
+            <SelectItem value="name">Name A–Z</SelectItem>
+          </SelectContent>
+        </Select>
       </Card>
 
       {/* COMMUNITY GRID */}

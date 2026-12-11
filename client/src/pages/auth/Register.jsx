@@ -11,7 +11,6 @@ import {
   LockKeyhole,
   Eye,
   EyeOff,
-  ArrowRight,
   Users,
   Sparkles,
   GraduationCap,

@@ -290,7 +290,7 @@ const Dashboard = () => {
         </div>
 
         {statsError ? (
-          <Card key={index} className="min-h-[140px] space-y-3 p-4">
+          <Card className="min-h-35 space-y-3 p-4">
             <div className="flex items-center justify-between">
               <Skeleton className="h-3 w-24" />
               <Skeleton className="size-8 rounded-lg" />

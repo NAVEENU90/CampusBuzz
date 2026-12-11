@@ -13,7 +13,16 @@ import {
   MessageSquare,
 } from "lucide-react";
 
+import {
+  Select,
+  SelectTrigger,
+  SelectValue,
+  SelectContent,
+  SelectItem,
+} from "../../components/ui/select";
+
 import PostCard from "../../components/posts/PostCard";
+
 import { PostSkeleton, Skeleton } from "../../components/common/Skeleton";
 
 import { getPosts } from "../../services/postService";
@@ -114,7 +123,11 @@ const Home = () => {
 
         <Link
           to="/create-post"
-          className="inline-flex shrink-0 items-center gap-2 rounded-full bg-campus-primary px-4 py-2.5 text-sm font-semibold text-campus-on-primary transition-colors hover:bg-campus-hover"
+          className="inline-flex shrink-0 items-center
+            gap-2 rounded-full bg-campus-primary
+            px-4 py-2.5 text-sm font-semibold
+            text-campus-on-primary transition-colors
+            hover:bg-campus-hover"
         >
           <Plus size={18} />
 
@@ -126,45 +139,45 @@ const Home = () => {
 
       {/* FEED TOOLBAR */}
 
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-campus-border pb-3">
-        {/* SORT OPTIONS */}
+      <div
+        className="flex flex-wrap items-center
+        justify-between gap-3 border-b
+        border-campus-border pb-3"
+      >
+        {/* CUSTOM SORT DROPDOWN */}
 
-        <div className="flex items-center gap-1">
-          <button
-            type="button"
-            aria-pressed={sort === "new"}
-            onClick={() => handleSort("new")}
-            className={`inline-flex items-center gap-2 rounded-full px-3 py-2 text-sm font-medium transition-colors ${
-              sort === "new"
-                ? "bg-campus-surface text-campus-primary"
-                : "text-campus-muted hover:bg-campus-surface"
-            }`}
+        <Select value={sort} onValueChange={handleSort}>
+          <SelectTrigger
+            aria-label="Sort posts"
+            className="w-[145px] rounded-full"
           >
-            <Clock3 size={16} />
-            Latest
-          </button>
+            <SelectValue />
+          </SelectTrigger>
 
-          <button
-            type="button"
-            aria-pressed={sort === "top"}
-            onClick={() => handleSort("top")}
-            className={`inline-flex items-center gap-2 rounded-full px-3 py-2 text-sm font-medium transition-colors ${
-              sort === "top"
-                ? "bg-campus-surface text-campus-primary"
-                : "text-campus-muted hover:bg-campus-surface"
-            }`}
-          >
-            <TrendingUp size={16} />
-            Top
-          </button>
-        </div>
+          <SelectContent align="start">
+            <SelectItem value="new" textValue="Latest">
+              <div className="flex items-center gap-2">
+                <Clock3 size={16} />
+                <span>Latest</span>
+              </div>
+            </SelectItem>
+
+            <SelectItem value="top" textValue="Top">
+              <div className="flex items-center gap-2">
+                <TrendingUp size={16} />
+                <span>Top</span>
+              </div>
+            </SelectItem>
+          </SelectContent>
+        </Select>
 
         {/* VIEW OPTIONS */}
 
         <div
           role="group"
           aria-label="Feed layout"
-          className="flex items-center gap-1 rounded-lg border border-campus-border p-1"
+          className="flex items-center gap-1
+            rounded-lg border border-campus-border p-1"
         >
           <button
             type="button"
@@ -172,7 +185,7 @@ const Home = () => {
             aria-label="Card view"
             aria-pressed={view === "card"}
             onClick={() => setView("card")}
-            className={`rounded-md p-2 ${
+            className={`rounded-md p-2 transition-colors ${
               view === "card"
                 ? "bg-campus-surface text-campus-primary"
                 : "text-campus-muted hover:bg-campus-surface"
@@ -187,7 +200,7 @@ const Home = () => {
             aria-label="Compact view"
             aria-pressed={view === "compact"}
             onClick={() => setView("compact")}
-            className={`rounded-md p-2 ${
+            className={`rounded-md p-2 transition-colors ${
               view === "compact"
                 ? "bg-campus-surface text-campus-primary"
                 : "text-campus-muted hover:bg-campus-surface"
@@ -206,7 +219,8 @@ const Home = () => {
             view === "compact" ? (
               <div
                 key={index}
-                className="space-y-3 border-b border-campus-border px-4 py-4"
+                className="space-y-3 border-b
+                  border-campus-border px-4 py-4"
               >
                 <div className="flex items-center gap-2">
                   <Skeleton className="size-7 rounded-full" />
@@ -248,7 +262,10 @@ const Home = () => {
         /* EMPTY STATE */
 
         <div className="flex flex-col items-center py-16 text-center">
-          <div className="mb-4 flex size-14 items-center justify-center rounded-full bg-campus-surface">
+          <div
+            className="mb-4 flex size-14 items-center
+            justify-center rounded-full bg-campus-surface"
+          >
             <MessageSquare
               size={26}
               strokeWidth={1.6}
@@ -280,7 +297,10 @@ const Home = () => {
       {/* PAGINATION */}
 
       {!loading && !error && totalPages > 1 && (
-        <div className="flex items-center justify-between gap-3 border-t border-campus-border py-5">
+        <div
+          className="flex items-center justify-between
+          gap-3 border-t border-campus-border py-5"
+        >
           <button
             type="button"
             disabled={page === 1}

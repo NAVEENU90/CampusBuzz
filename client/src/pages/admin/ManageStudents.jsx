@@ -17,6 +17,14 @@ import {
   UserRound,
 } from "lucide-react";
 
+import {
+  Select,
+  SelectTrigger,
+  SelectValue,
+  SelectContent,
+  SelectItem,
+} from "../../components/ui/select";
+
 import { getAllUsers, toggleBlockUser } from "../../services/adminService";
 
 import { Card } from "../../components/ui/card";
@@ -417,33 +425,46 @@ const ManageStudents = () => {
             )}
           </div>
 
-          <select
+          <Select
             value={status}
-            aria-label="Filter by account status"
-            onChange={(event) => {
-              setStatus(event.target.value);
+            onValueChange={(value) => {
+              setStatus(value);
               setPage(1);
             }}
-            className="campus-input text-sm"
           >
-            <option value="all">All statuses</option>
-            <option value="unblocked">Unblocked</option>
-            <option value="blocked">Blocked</option>
-          </select>
+            <SelectTrigger className="w-full sm:w-[160px]">
+              <SelectValue placeholder="All students" />
+            </SelectTrigger>
 
-          <select
+            <SelectContent>
+              <SelectItem value="all">All students</SelectItem>
+              <SelectItem value="unblocked">Unblocked</SelectItem>
+              <SelectItem value="blocked">Blocked</SelectItem>
+            </SelectContent>
+          </Select>
+
+          <Select
             value={sort}
-            aria-label="Sort students"
-            onChange={(event) => {
-              setSort(event.target.value);
+            onValueChange={(value) => {
+              setSort(value);
               setPage(1);
             }}
-            className="campus-input text-sm"
           >
-            <option value="newest">Newest first</option>
-            <option value="oldest">Oldest first</option>
-            <option value="name">Name A–Z</option>
-          </select>
+            <SelectTrigger
+              aria-label="Sort students"
+              className="w-full sm:w-[160px]"
+            >
+              <SelectValue placeholder="Sort by" />
+            </SelectTrigger>
+
+            <SelectContent align="end">
+              <SelectItem value="newest">Newest first</SelectItem>
+
+              <SelectItem value="oldest">Oldest first</SelectItem>
+
+              <SelectItem value="name">Name A–Z</SelectItem>
+            </SelectContent>
+          </Select>
         </div>
 
         {/* TABLE CONTENT */}

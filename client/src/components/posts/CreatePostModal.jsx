@@ -13,6 +13,16 @@ import { createPost } from "../../services/postService";
 import CommunityIcon from "../common/CommunityIcon";
 import { Skeleton } from "../common/Skeleton";
 
+import {
+  Select,
+  SelectTrigger,
+  SelectValue,
+  SelectContent,
+  SelectItem,
+  SelectGroup,
+  SelectLabel,
+} from "../ui/select";
+
 const CreatePostModal = () => {
   const navigate = useNavigate();
   const location = useLocation();
@@ -39,6 +49,7 @@ const CreatePostModal = () => {
 
   const [submitting, setSubmitting] = useState(false);
   const [imageError, setImageError] = useState(false);
+  const [communitySelectOpen, setCommunitySelectOpen] = useState(false);
 
   // FETCH JOINED COMMUNITIES
 
@@ -104,7 +115,7 @@ const CreatePostModal = () => {
 
   useEffect(() => {
     const handleEscape = (event) => {
-      if (event.key === "Escape" && !submitting) {
+      if (event.key === "Escape" && !submitting && !communitySelectOpen && !event.defaultPrevented) {
         navigate("/", { replace: true });
       }
     };
@@ -114,7 +125,7 @@ const CreatePostModal = () => {
     return () => {
       document.removeEventListener("keydown", handleEscape);
     };
-  }, [navigate, submitting]);
+  }, [navigate, submitting, communitySelectOpen]);
 
   // SELECTED COMMUNITY
 
@@ -156,7 +167,7 @@ const CreatePostModal = () => {
   // CLOSE MODAL
 
   const handleClose = () => {
-    if (!submitting) {
+    if (!submitting && !communitySelectOpen) {
       navigate("/", { replace: true });
     }
   };
@@ -297,26 +308,64 @@ const CreatePostModal = () => {
                   </Link>
                 </div>
               ) : (
-                <div className="flex items-center gap-3">
-                  <CommunityIcon community={selectedCommunity} size="md" />
-
-                  <select
-                    id="community"
-                    name="community"
+                <div className="w-full">
+                  <Select
+                    open={communitySelectOpen}
+                    onOpenChange={setCommunitySelectOpen}
                     value={formData.community}
-                    onChange={handleChange}
+                    onValueChange={(value) =>
+                      setFormData((previous) => ({
+                        ...previous,
+                        community: value,
+                      }))
+                    }
                     disabled={submitting}
-                    required
-                    className="campus-input min-w-0 flex-1"
                   >
-                    <option value="">Select a community</option>
+                    <SelectTrigger
+                      id="community"
+                      aria-label="Select a community"
+                      className="min-h-12"
+                    >
+                      <div className="flex min-w-0 items-center gap-3">
+                        <CommunityIcon
+                          community={selectedCommunity || "general"}
+                          size="sm"
+                        />
 
-                    {communities.map((community) => (
-                      <option key={community._id} value={community._id}>
-                        c/{community.slug || community.name}
-                      </option>
-                    ))}
-                  </select>
+                        <SelectValue placeholder="Select a community">
+                          {selectedCommunity
+                            ? `c/${selectedCommunity.slug || selectedCommunity.name}`
+                            : undefined}
+                        </SelectValue>
+                      </div>
+                    </SelectTrigger>
+
+                    <SelectContent
+                      align="start"
+                      className="w-[var(--radix-select-trigger-width)]"
+                    >
+                      <SelectGroup>
+                        <SelectLabel>Your communities</SelectLabel>
+
+                        {communities.map((community) => (
+                          <SelectItem
+                            key={community._id}
+                            value={community._id}
+                            textValue={community.name}
+                            className="py-2.5"
+                          >
+                            <div className="flex items-center gap-3">
+                              <CommunityIcon community={community} size="sm" />
+
+                              <span className="font-medium">
+                                c/{community.slug || community.name}
+                              </span>
+                            </div>
+                          </SelectItem>
+                        ))}
+                      </SelectGroup>
+                    </SelectContent>
+                  </Select>
                 </div>
               )}
             </div>

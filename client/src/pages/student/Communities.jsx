@@ -2,64 +2,65 @@ import { useState, useEffect } from "react";
 import { Link } from "react-router-dom";
 
 import {
-  Plus,
-  Clock3,
-  TrendingUp,
-  LayoutList,
-  AlignJustify,
-  ChevronLeft,
-  ChevronRight,
+  Search,
+  Users,
+  Compass,
+  Check,
+  LoaderCircle,
   RefreshCw,
-  MessageSquare,
+  X,
 } from "lucide-react";
 
-import PostCard from "../../components/posts/PostCard";
-import { PostSkeleton, Skeleton } from "../../components/common/Skeleton";
+import toast from "react-hot-toast";
 
-import { getPosts } from "../../services/postService";
+import { useAuth } from "../../context/AuthContext";
 
-const Home = () => {
+import {
+  getCommunities,
+  toggleMembership,
+} from "../../services/communityService";
+
+import CommunityIcon from "../../components/common/CommunityIcon";
+
+import { CommunitySkeleton } from "../../components/common/Skeleton";
+
+import {
+  Select,
+  SelectTrigger,
+  SelectValue,
+  SelectContent,
+  SelectItem,
+} from "../../components/ui/select";
+
+const Communities = () => {
+  const { user } = useAuth();
+
   // STATE
 
-  const [posts, setPosts] = useState([]);
-  const [sort, setSort] = useState("new");
-  const [page, setPage] = useState(1);
-  const [totalPages, setTotalPages] = useState(1);
+  const [communities, setCommunities] = useState([]);
+  const [search, setSearch] = useState("");
+  const [activeTab, setActiveTab] = useState("all");
+  const [sort, setSort] = useState("popular");
 
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
   const [retry, setRetry] = useState(0);
+  const [joiningId, setJoiningId] = useState(null);
 
-  // VIEW PREFERENCE
-
-  const [view, setView] = useState(() => {
-    return localStorage.getItem("campusbuzz-feed-view") === "compact"
-      ? "compact"
-      : "card";
-  });
-
-  useEffect(() => {
-    localStorage.setItem("campusbuzz-feed-view", view);
-  }, [view]);
-
-  // FETCH POSTS
+  // FETCH COMMUNITIES
 
   useEffect(() => {
     let cancelled = false;
 
-    const fetchPosts = async () => {
+    const fetchCommunities = async () => {
       try {
         setLoading(true);
         setError(false);
 
-        const data = await getPosts({
-          sort,
-          page,
-        });
+        const data = await getCommunities();
 
         if (!cancelled) {
-          setPosts(data.posts || []);
-          setTotalPages(data.totalPages || 1);
+          setCommunities(data || []);
         }
       } catch {
         if (!cancelled) {
@@ -72,164 +73,235 @@ const Home = () => {
       }
     };
 
-    fetchPosts();
+    fetchCommunities();
 
     return () => {
       cancelled = true;
     };
-  }, [sort, page, retry]);
+  }, [retry]);
 
-  // CHANGE SORT
+  // CHECK MEMBERSHIP
 
-  const handleSort = (value) => {
-    setSort(value);
-    setPage(1);
+  const isJoined = (community) => {
+    if (!user?._id) return false;
+
+    return (
+      community.members?.some(
+        (member) => String(member._id || member) === String(user._id),
+      ) ?? false
+    );
   };
 
-  // CHANGE PAGE
+  // JOIN OR LEAVE COMMUNITY
 
-  const handlePage = (value) => {
-    if (value < 1 || value > totalPages) return;
+  const handleJoin = async (id) => {
+    if (joiningId) return;
 
-    setPage(value);
+    try {
+      setJoiningId(id);
 
-    window.scrollTo({
-      top: 0,
-      behavior: "instant",
+      const data = await toggleMembership(id);
+
+      setCommunities((prev) =>
+        prev.map((community) =>
+          community._id === id
+            ? {
+                ...community,
+                members: data.community.members,
+              }
+            : community,
+        ),
+      );
+
+      toast.success(data.message);
+    } catch (error) {
+      toast.error(
+        error.response?.data?.message || "Unable to update membership",
+      );
+    } finally {
+      setJoiningId(null);
+    }
+  };
+
+  // SEARCH, FILTER AND SORT
+
+  const filteredCommunities = communities
+    .filter((community) => {
+      const query = search.trim().toLowerCase();
+
+      const matchesSearch =
+        (community.name || "").toLowerCase().includes(query) ||
+        (community.description || "").toLowerCase().includes(query) ||
+        (community.slug || "").toLowerCase().includes(query);
+
+      const matchesTab = activeTab === "all" || isJoined(community);
+
+      return matchesSearch && matchesTab;
+    })
+    .sort((a, b) => {
+      if (sort === "newest") {
+        return new Date(b.createdAt) - new Date(a.createdAt);
+      }
+
+      if (sort === "name") {
+        return a.name.localeCompare(b.name);
+      }
+
+      return (b.members?.length || 0) - (a.members?.length || 0);
     });
+
+  const joinedCount = communities.filter(isJoined).length;
+
+  const resetFilters = () => {
+    setSearch("");
+    setActiveTab("all");
+    setSort("popular");
   };
 
   return (
-    <div className="w-full min-w-0 animate-fade-in">
+    <div className="w-full min-w-0 space-y-5 animate-fade-in">
       {/* PAGE HEADER */}
 
-      <div className="mb-5 flex items-center justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight">Home</h1>
+      <div>
+        <h1 className="text-2xl font-bold tracking-tight">
+          Explore communities
+        </h1>
 
-          <p className="mt-1 text-sm text-campus-muted">
-            Discover what's happening on campus.
-          </p>
-        </div>
-
-        <Link
-          to="/create-post"
-          className="inline-flex shrink-0 items-center gap-2 rounded-full bg-campus-primary px-4 py-2.5 text-sm font-semibold text-campus-on-primary transition-colors hover:bg-campus-hover"
-        >
-          <Plus size={18} />
-
-          <span className="hidden sm:inline">Create post</span>
-
-          <span className="sm:hidden">Post</span>
-        </Link>
+        <p className="mt-1 text-sm text-campus-muted">
+          Find your people. Explore your interests.
+        </p>
       </div>
 
-      {/* FEED TOOLBAR */}
+      {/* DISCOVERY BANNER */}
+
+      <section className="rounded-2xl border border-campus-border bg-campus-secondary p-5 sm:p-6">
+        <div className="mb-4 flex size-12 items-center justify-center rounded-xl bg-campus-primary/10 text-campus-primary">
+          <Compass size={26} strokeWidth={1.8} />
+        </div>
+
+        <h2 className="text-xl font-bold">Discover your campus.</h2>
+
+        <p className="mt-2 max-w-lg text-sm leading-relaxed text-campus-muted">
+          Join communities that match your interests, connect with students and
+          be part of the conversation.
+        </p>
+
+        <div className="mt-5 flex items-center gap-8">
+          <div>
+            <p className="text-2xl font-bold">
+              {loading ? "—" : communities.length}
+            </p>
+
+            <p className="text-xs text-campus-muted">Communities</p>
+          </div>
+
+          <div>
+            <p className="text-2xl font-bold">{loading ? "—" : joinedCount}</p>
+
+            <p className="text-xs text-campus-muted">Joined</p>
+          </div>
+        </div>
+      </section>
+
+      {/* SEARCH */}
+
+      <div className="relative">
+        <Search
+          size={18}
+          className="absolute left-3.5 top-1/2 -translate-y-1/2 text-campus-muted"
+        />
+
+        <input
+          type="search"
+          aria-label="Search communities"
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          placeholder="Search communities..."
+          className="w-full rounded-xl border border-campus-border bg-campus-card py-3 pl-11 pr-10 text-sm outline-none transition-colors focus:border-campus-primary"
+        />
+
+        {search && (
+          <button
+            type="button"
+            aria-label="Clear search"
+            onClick={() => setSearch("")}
+            className="absolute right-3 top-1/2 -translate-y-1/2 text-campus-muted hover:text-campus-text"
+          >
+            <X size={17} />
+          </button>
+        )}
+      </div>
+
+      {/* FILTER TOOLBAR */}
 
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-campus-border pb-3">
-        {/* SORT OPTIONS */}
-
         <div className="flex items-center gap-1">
           <button
             type="button"
-            aria-pressed={sort === "new"}
-            onClick={() => handleSort("new")}
+            aria-pressed={activeTab === "all"}
+            onClick={() => setActiveTab("all")}
             className={`inline-flex items-center gap-2 rounded-full px-3 py-2 text-sm font-medium transition-colors ${
-              sort === "new"
+              activeTab === "all"
                 ? "bg-campus-surface text-campus-primary"
                 : "text-campus-muted hover:bg-campus-surface"
             }`}
           >
-            <Clock3 size={16} />
-            Latest
+            <Users size={16} />
+            All
           </button>
 
           <button
             type="button"
-            aria-pressed={sort === "top"}
-            onClick={() => handleSort("top")}
+            aria-pressed={activeTab === "joined"}
+            onClick={() => setActiveTab("joined")}
             className={`inline-flex items-center gap-2 rounded-full px-3 py-2 text-sm font-medium transition-colors ${
-              sort === "top"
+              activeTab === "joined"
                 ? "bg-campus-surface text-campus-primary"
                 : "text-campus-muted hover:bg-campus-surface"
             }`}
           >
-            <TrendingUp size={16} />
-            Top
+            <Check size={16} />
+            Joined ({joinedCount})
           </button>
         </div>
 
-        {/* VIEW OPTIONS */}
+        {/* CUSTOM SORT DROPDOWN */}
 
-        <div
-          role="group"
-          aria-label="Feed layout"
-          className="flex items-center gap-1 rounded-lg border border-campus-border p-1"
-        >
-          <button
-            type="button"
-            title="Card view"
-            aria-label="Card view"
-            aria-pressed={view === "card"}
-            onClick={() => setView("card")}
-            className={`rounded-md p-2 ${
-              view === "card"
-                ? "bg-campus-surface text-campus-primary"
-                : "text-campus-muted hover:bg-campus-surface"
-            }`}
+        <Select value={sort} onValueChange={setSort}>
+          <SelectTrigger
+            aria-label="Sort communities"
+            className="w-full sm:w-[180px]"
           >
-            <LayoutList size={17} />
-          </button>
+            <SelectValue placeholder="Sort communities" />
+          </SelectTrigger>
 
-          <button
-            type="button"
-            title="Compact view"
-            aria-label="Compact view"
-            aria-pressed={view === "compact"}
-            onClick={() => setView("compact")}
-            className={`rounded-md p-2 ${
-              view === "compact"
-                ? "bg-campus-surface text-campus-primary"
-                : "text-campus-muted hover:bg-campus-surface"
-            }`}
-          >
-            <AlignJustify size={17} />
-          </button>
-        </div>
+          <SelectContent align="end">
+            <SelectItem value="popular">Most popular</SelectItem>
+
+            <SelectItem value="newest">Newest first</SelectItem>
+
+            <SelectItem value="name">Name A–Z</SelectItem>
+          </SelectContent>
+        </Select>
       </div>
 
       {/* LOADING STATE */}
 
       {loading ? (
-        <div role="status" aria-label="Loading posts">
-          {Array.from({ length: 5 }).map((_, index) =>
-            view === "compact" ? (
-              <div
-                key={index}
-                className="space-y-3 border-b border-campus-border px-4 py-4"
-              >
-                <div className="flex items-center gap-2">
-                  <Skeleton className="size-7 rounded-full" />
-                  <Skeleton className="h-3 w-32" />
-                </div>
-
-                <Skeleton className="h-4 w-4/5" />
-
-                <div className="flex gap-2">
-                  <Skeleton className="h-7 w-20 rounded-full" />
-                  <Skeleton className="h-7 w-16 rounded-full" />
-                </div>
-              </div>
-            ) : (
-              <PostSkeleton key={index} />
-            ),
-          )}
+        <div
+          role="status"
+          aria-label="Loading communities"
+          className="grid grid-cols-1 gap-3 sm:grid-cols-2"
+        >
+          {Array.from({ length: 6 }).map((_, index) => (
+            <CommunitySkeleton key={index} />
+          ))}
         </div>
       ) : error ? (
         /* ERROR STATE */
 
         <div className="flex flex-col items-center py-16 text-center">
-          <h2 className="font-semibold">Unable to load posts</h2>
+          <h2 className="font-semibold">Unable to load communities</h2>
 
           <p className="mt-2 text-sm text-campus-muted">
             Please check your connection and try again.
@@ -244,70 +316,104 @@ const Home = () => {
             Try again
           </button>
         </div>
-      ) : posts.length === 0 ? (
+      ) : filteredCommunities.length === 0 ? (
         /* EMPTY STATE */
 
         <div className="flex flex-col items-center py-16 text-center">
           <div className="mb-4 flex size-14 items-center justify-center rounded-full bg-campus-surface">
-            <MessageSquare
-              size={26}
-              strokeWidth={1.6}
-              className="text-campus-muted"
-            />
+            <Compass size={26} className="text-campus-muted" />
           </div>
 
-          <h2 className="font-semibold">No discussions yet</h2>
+          <h2 className="font-semibold">No communities found</h2>
 
-          <p className="mt-1 text-sm text-campus-muted">
-            Start a conversation with your campus community.
+          <p className="mt-2 text-sm text-campus-muted">
+            Try another search or explore all communities.
           </p>
 
-          <Link to="/create-post" className="campus-button-primary mt-4">
-            <Plus size={17} />
-            Create post
-          </Link>
+          <button
+            type="button"
+            onClick={resetFilters}
+            className="campus-button-secondary mt-4"
+          >
+            Explore communities
+          </button>
         </div>
       ) : (
-        /* POST FEED */
+        /* COMMUNITY CARDS */
 
-        <div className="divide-y divide-campus-border">
-          {posts.map((post) => (
-            <PostCard key={post._id} post={post} compact={view === "compact"} />
-          ))}
-        </div>
-      )}
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          {filteredCommunities.map((community) => {
+            const joined = isJoined(community);
+            const joining = joiningId === community._id;
 
-      {/* PAGINATION */}
+            return (
+              <article
+                key={community._id}
+                className="flex min-w-0 flex-col rounded-xl border border-campus-border bg-campus-card p-4 transition-colors hover:border-campus-primary/40"
+              >
+                {/* COMMUNITY HEADER */}
 
-      {!loading && !error && totalPages > 1 && (
-        <div className="flex items-center justify-between gap-3 border-t border-campus-border py-5">
-          <button
-            type="button"
-            disabled={page === 1}
-            onClick={() => handlePage(page - 1)}
-            className="campus-button-secondary disabled:opacity-40"
-          >
-            <ChevronLeft size={16} />
-            Previous
-          </button>
+                <div className="flex items-center gap-3">
+                  <CommunityIcon community={community} size="lg" />
 
-          <span className="text-xs text-campus-muted sm:text-sm">
-            Page {page} of {totalPages}
-          </span>
+                  <div className="min-w-0 flex-1">
+                    <Link
+                      to={`/communities/${community._id}`}
+                      className="block truncate font-semibold hover:text-campus-primary"
+                    >
+                      {community.name}
+                    </Link>
 
-          <button
-            type="button"
-            disabled={page >= totalPages}
-            onClick={() => handlePage(page + 1)}
-            className="campus-button-secondary disabled:opacity-40"
-          >
-            Next
-            <ChevronRight size={16} />
-          </button>
+                    <p className="truncate text-xs text-campus-muted">
+                      c/{community.slug}
+                    </p>
+                  </div>
+                </div>
+
+                {/* DESCRIPTION */}
+
+                <p className="mt-4 line-clamp-2 min-h-10 text-sm leading-relaxed text-campus-muted">
+                  {community.description || "Explore this campus community."}
+                </p>
+
+                {/* CARD FOOTER */}
+
+                <div className="mt-auto flex items-center justify-between gap-2 pt-4">
+                  <div className="flex items-center gap-1.5 text-xs text-campus-muted">
+                    <Users size={15} />
+
+                    <span>{community.members?.length || 0} members</span>
+                  </div>
+
+                  <button
+                    type="button"
+                    disabled={joiningId !== null}
+                    onClick={() => handleJoin(community._id)}
+                    className={`inline-flex min-w-20 items-center justify-center gap-1.5 rounded-full px-4 py-2 text-xs font-semibold transition-colors disabled:opacity-60 ${
+                      joined
+                        ? "border border-campus-border text-campus-text hover:bg-campus-surface"
+                        : "bg-campus-primary text-campus-on-primary hover:bg-campus-hover"
+                    }`}
+                  >
+                    {joining ? (
+                      <LoaderCircle size={14} className="animate-spin" />
+                    ) : joined ? (
+                      <>
+                        <Check size={14} />
+                        Joined
+                      </>
+                    ) : (
+                      "Join"
+                    )}
+                  </button>
+                </div>
+              </article>
+            );
+          })}
         </div>
       )}
     </div>
   );
 };
 
-export default Home;
+export default Communities;

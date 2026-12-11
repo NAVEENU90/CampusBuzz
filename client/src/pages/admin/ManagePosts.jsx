@@ -21,6 +21,14 @@ import {
   MessageSquare,
 } from "lucide-react";
 
+import {
+  Select,
+  SelectTrigger,
+  SelectValue,
+  SelectContent,
+  SelectItem,
+} from "../../components/ui/select";
+
 import { getAllPosts, deletePost } from "../../services/adminService";
 
 import { Card } from "../../components/ui/card";
@@ -388,38 +396,63 @@ const ManagePosts = () => {
             )}
           </div>
 
-          <select
+          <Select
             value={communityFilter}
-            aria-label="Filter by community"
-            onChange={(event) => {
-              setCommunityFilter(event.target.value);
+            onValueChange={(value) => {
+              setCommunityFilter(value);
               setPage(1);
             }}
-            className="campus-input max-w-full text-sm"
           >
-            <option value="all">All communities</option>
+            <SelectTrigger
+              aria-label="Filter by community"
+              className="w-full sm:w-[200px]"
+            >
+              <SelectValue placeholder="All communities" />
+            </SelectTrigger>
 
-            {communities.map((community) => (
-              <option key={community._id} value={community._id}>
-                {community.name}
-              </option>
-            ))}
-          </select>
+            <SelectContent>
+              <SelectItem value="all">All communities</SelectItem>
 
-          <select
+              {communities.map((community) => (
+                <SelectItem
+                  key={community._id}
+                  value={community._id}
+                  textValue={community.name}
+                >
+                  <div className="flex items-center gap-2">
+                    <CommunityIcon community={community} size="xs" />
+
+                    <span>{community.name}</span>
+                  </div>
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+
+          <Select
             value={sort}
-            aria-label="Sort posts"
-            onChange={(event) => {
-              setSort(event.target.value);
+            onValueChange={(value) => {
+              setSort(value);
               setPage(1);
             }}
-            className="campus-input text-sm"
           >
-            <option value="newest">Newest first</option>
-            <option value="oldest">Oldest first</option>
-            <option value="top">Highest score</option>
-            <option value="lowest">Lowest score</option>
-          </select>
+            <SelectTrigger
+              aria-label="Sort posts"
+              className="w-full sm:w-[170px]"
+            >
+              <SelectValue placeholder="Sort posts" />
+            </SelectTrigger>
+
+            <SelectContent align="end">
+              <SelectItem value="newest">Newest first</SelectItem>
+
+              <SelectItem value="oldest">Oldest first</SelectItem>
+
+              <SelectItem value="top">Highest score</SelectItem>
+
+              <SelectItem value="lowest">Lowest score</SelectItem>
+            </SelectContent>
+          </Select>
         </div>
 
         {/* LOADING STATE */}
