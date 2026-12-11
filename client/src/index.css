@@ -11,29 +11,29 @@
 :root {
   color-scheme: light;
 
-  --campus-bg: #faf8f5;
+  --campus-bg: #f9f6f2;
   --campus-card: #ffffff;
-  --campus-secondary: #f5eae4;
-  --campus-surface: #efe9e2;
+  --campus-secondary: #fce8df;
+  --campus-surface: #f0e5db;
 
-  --campus-primary: #b84d32;
-  --campus-hover: #9c3d26;
-  --campus-accent: #f5eae4;
+  --campus-primary: #c24120;
+  --campus-hover: #a83216;
+  --campus-accent: #ffdfd0;
   --campus-on-primary: #ffffff;
 
-  --campus-text: #292522;
-  --campus-muted: #746d65;
-  --campus-border: #e7e1da;
+  --campus-text: #211a16;
+  --campus-muted: #655b53;
+  --campus-border: #ded2c7;
 
-  --campus-upvote: #b84d32;
-  --campus-downvote: #526ba3;
-  --campus-success: #287a50;
-  --campus-danger: #c0392b;
-  --campus-warning: #a16207;
+  --campus-upvote: #c24120;
+  --campus-downvote: #3155b5;
+  --campus-success: #16803d;
+  --campus-danger: #c52222;
+  --campus-warning: #975600;
 
-  --campus-scrollbar: #d8cfc6;
-  --campus-scrollbar-hover: #bcb0a5;
-  --campus-selection: #f0d5c9;
+  --campus-scrollbar: #cdbdb0;
+  --campus-scrollbar-hover: #a99789;
+  --campus-selection: #ffc9b3;
 }
 
 /* ==============================
@@ -43,29 +43,29 @@
 .dark {
   color-scheme: dark;
 
-  --campus-bg: #181614;
-  --campus-card: #211e1b;
-  --campus-secondary: #302923;
-  --campus-surface: #3d342d;
+  --campus-bg: #12100e;
+  --campus-card: #1e1916;
+  --campus-secondary: #35231b;
+  --campus-surface: #392b23;
 
-  --campus-primary: #e58b70;
-  --campus-hover: #f09e85;
-  --campus-accent: #493128;
-  --campus-on-primary: #181614;
+  --campus-primary: #ff916b;
+  --campus-hover: #ffab8c;
+  --campus-accent: #512b1d;
+  --campus-on-primary: #21130d;
 
-  --campus-text: #f0eae4;
-  --campus-muted: #b0a69d;
-  --campus-border: #38322d;
+  --campus-text: #fff4eb;
+  --campus-muted: #c4b3a6;
+  --campus-border: #493a31;
 
-  --campus-upvote: #e58b70;
-  --campus-downvote: #93a9df;
-  --campus-success: #6ec99a;
-  --campus-danger: #f08080;
-  --campus-warning: #eab85c;
+  --campus-upvote: #ff916b;
+  --campus-downvote: #8eaaff;
+  --campus-success: #4ade80;
+  --campus-danger: #ff7070;
+  --campus-warning: #fbbf24;
 
-  --campus-scrollbar: #493f37;
-  --campus-scrollbar-hover: #66584c;
-  --campus-selection: #59392e;
+  --campus-scrollbar: #594438;
+  --campus-scrollbar-hover: #806252;
+  --campus-selection: #713b27;
 }
 
 /* ==============================
@@ -287,19 +287,19 @@ select {
 /* ADMIN CHART COLORS */
 
 :root {
-  --chart-1: #b84d32;
-  --chart-2: #8b70bb;
-  --chart-3: #5275b4;
-  --chart-4: #398661;
-  --chart-5: #c96b63;
-  --chart-6: #c69b4a;
+  --chart-1: #c24120;
+  --chart-2: #7c3aed;
+  --chart-3: #2563eb;
+  --chart-4: #16803d;
+  --chart-5: #dc2626;
+  --chart-6: #b45309;
 }
 
 .dark {
-  --chart-1: #e58b70;
-  --chart-2: #b5a0e5;
-  --chart-3: #93afe5;
-  --chart-4: #6ec99a;
-  --chart-5: #f08080;
-  --chart-6: #eab85c;
+  --chart-1: #ff916b;
+  --chart-2: #c084fc;
+  --chart-3: #60a5fa;
+  --chart-4: #4ade80;
+  --chart-5: #ff7070;
+  --chart-6: #fbbf24;
 }
