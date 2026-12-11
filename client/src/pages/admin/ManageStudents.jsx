@@ -1,52 +1,251 @@
 import { useState, useEffect } from "react";
+import { motion, AnimatePresence, useReducedMotion } from "motion/react";
+import NumberFlow from "@number-flow/react";
+import toast from "react-hot-toast";
+
 import {
   Users,
-  Search,
-  UserRound,
-  UserCheck,
-  UserX,
+  ShieldCheck,
   ShieldBan,
+  Search,
   RefreshCw,
+  ChevronLeft,
+  ChevronRight,
   X,
+  AlertTriangle,
+  LoaderCircle,
+  UserRound,
 } from "lucide-react";
-
-import toast from "react-hot-toast";
 
 import { getAllUsers, toggleBlockUser } from "../../services/adminService";
 
+import { Card } from "../../components/ui/card";
+import { Skeleton, TableSkeleton } from "../../components/common/Skeleton";
+
+const PAGE_SIZE = 8;
+
+// STUDENT AVATAR
+
+const StudentAvatar = ({ student }) => {
+  const [imageError, setImageError] = useState(false);
+
+  useEffect(() => {
+    setImageError(false);
+  }, [student.avatar]);
+
+  const initials = (student.name || "Student")
+    .trim()
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((name) => name.charAt(0))
+    .join("")
+    .toUpperCase();
+
+  return (
+    <div
+      className="flex size-10 shrink-0 items-center
+        justify-center overflow-hidden rounded-full
+        bg-campus-secondary text-xs font-semibold
+        text-campus-primary"
+    >
+      {student.avatar && !imageError ? (
+        <img
+          src={student.avatar}
+          alt={student.name}
+          onError={() => setImageError(true)}
+          className="size-full object-cover"
+        />
+      ) : (
+        initials
+      )}
+    </div>
+  );
+};
+
+// FORMAT JOINING DATE
+
+const formatDate = (date) => {
+  if (!date) return "—";
+
+  return new Date(date).toLocaleDateString("en-IN", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+  });
+};
+
 const ManageStudents = () => {
+  const reduceMotion = useReducedMotion();
+
+  // STATE
+
   const [students, setStudents] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(false);
 
   const [search, setSearch] = useState("");
-  const [activeFilter, setActiveFilter] = useState("all");
+  const [status, setStatus] = useState("all");
+  const [sort, setSort] = useState("newest");
+
+  const [page, setPage] = useState(1);
+
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [refreshKey, setRefreshKey] = useState(0);
 
   const [selectedStudent, setSelectedStudent] = useState(null);
+
   const [updating, setUpdating] = useState(false);
 
   // FETCH STUDENTS
 
-  const fetchStudents = async () => {
-    try {
-      setLoading(true);
-      setError(false);
+  useEffect(() => {
+    let cancelled = false;
 
-      const users = await getAllUsers();
+    const fetchStudents = async () => {
+      try {
+        setLoading(true);
+        setError("");
 
-      setStudents(users.filter((user) => user.role === "student"));
-    } catch (error) {
-      setError(true);
+        const data = await getAllUsers();
 
-      toast.error(error.response?.data?.message || "Failed to fetch students");
-    } finally {
-      setLoading(false);
-    }
-  };
+        if (!cancelled) {
+          setStudents(data.filter((user) => user.role === "student"));
+        }
+      } catch (error) {
+        if (!cancelled) {
+          setError(error.response?.data?.message || "Unable to load students.");
+        }
+      } finally {
+        if (!cancelled) {
+          setLoading(false);
+        }
+      }
+    };
+
+    fetchStudents();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [refreshKey]);
+
+  // CLOSE CONFIRMATION DIALOG ON ESCAPE
 
   useEffect(() => {
-    fetchStudents();
-  }, []);
+    if (!selectedStudent) return;
+
+    const handleKeyDown = (event) => {
+      if (event.key === "Escape" && !updating) {
+        setSelectedStudent(null);
+      }
+    };
+
+    window.addEventListener("keydown", handleKeyDown);
+
+    return () => {
+      window.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [selectedStudent, updating]);
+
+  // LOCK BACKGROUND SCROLL
+
+  useEffect(() => {
+    if (!selectedStudent) return;
+
+    const previousOverflow = document.body.style.overflow;
+
+    document.body.style.overflow = "hidden";
+
+    return () => {
+      document.body.style.overflow = previousOverflow;
+    };
+  }, [selectedStudent]);
+
+  // STATISTICS
+
+  const totalStudents = students.length;
+
+  const blockedStudents = students.filter(
+    (student) => student.isBlocked,
+  ).length;
+
+  const unblockedStudents = totalStudents - blockedStudents;
+
+  const stats = [
+    {
+      title: "Total students",
+      value: totalStudents,
+      icon: Users,
+      color: "var(--chart-3)",
+    },
+    {
+      title: "Unblocked students",
+      value: unblockedStudents,
+      icon: ShieldCheck,
+      color: "var(--chart-4)",
+    },
+    {
+      title: "Blocked students",
+      value: blockedStudents,
+      icon: ShieldBan,
+      color: "var(--chart-5)",
+    },
+  ];
+
+  // SEARCH AND FILTER
+
+  const query = search.trim().toLowerCase();
+
+  const filteredStudents = students
+    .filter((student) => {
+      const matchesSearch = [
+        student.name,
+        student.username,
+        student.email,
+      ].some((value) => (value || "").toLowerCase().includes(query));
+
+      const matchesStatus =
+        status === "all" ||
+        (status === "blocked" && student.isBlocked) ||
+        (status === "unblocked" && !student.isBlocked);
+
+      return matchesSearch && matchesStatus;
+    })
+    .sort((a, b) => {
+      if (sort === "name") {
+        return a.name.localeCompare(b.name);
+      }
+
+      if (sort === "oldest") {
+        return new Date(a.createdAt) - new Date(b.createdAt);
+      }
+
+      return new Date(b.createdAt) - new Date(a.createdAt);
+    });
+
+  // PAGINATION
+
+  const totalPages = Math.max(
+    1,
+    Math.ceil(filteredStudents.length / PAGE_SIZE),
+  );
+
+  const currentPage = Math.min(page, totalPages);
+
+  const startIndex = (currentPage - 1) * PAGE_SIZE;
+
+  const visibleStudents = filteredStudents.slice(
+    startIndex,
+    startIndex + PAGE_SIZE,
+  );
+
+  // RESET FILTERS
+
+  const resetFilters = () => {
+    setSearch("");
+    setStatus("all");
+    setSort("newest");
+    setPage(1);
+  };
 
   // BLOCK OR UNBLOCK STUDENT
 
@@ -58,254 +257,258 @@ const ManageStudents = () => {
 
       const data = await toggleBlockUser(selectedStudent._id);
 
-      setStudents((prev) =>
-        prev.map((student) =>
-          student._id === selectedStudent._id ? data.user : student,
+      setStudents((previous) =>
+        previous.map((student) =>
+          student._id === selectedStudent._id
+            ? { ...student, ...data.user }
+            : student,
         ),
       );
 
-      toast.success(data.message);
+      toast.success(data.message || "Student status updated.");
 
       setSelectedStudent(null);
     } catch (error) {
       toast.error(
-        error.response?.data?.message || "Failed to update student status",
+        error.response?.data?.message || "Unable to update student status.",
       );
     } finally {
       setUpdating(false);
     }
   };
 
-  // FILTER STUDENTS
-
-  const filteredStudents = students.filter((student) => {
-    const searchTerm = search.toLowerCase().trim();
-
-    const matchesSearch =
-      student.name.toLowerCase().includes(searchTerm) ||
-      student.username.toLowerCase().includes(searchTerm) ||
-      student.email.toLowerCase().includes(searchTerm);
-
-    const matchesFilter =
-      activeFilter === "all" ||
-      (activeFilter === "active" && !student.isBlocked) ||
-      (activeFilter === "blocked" && student.isBlocked);
-
-    return matchesSearch && matchesFilter;
-  });
-
-  // STUDENT COUNTS
-
-  const activeStudents = students.filter(
-    (student) => !student.isBlocked,
-  ).length;
-
-  const blockedStudents = students.filter(
-    (student) => student.isBlocked,
-  ).length;
-
-  const stats = [
-    {
-      title: "Total Students",
-      value: students.length,
-      icon: Users,
-      color: "text-blue-400",
-      background: "bg-blue-500/10",
-    },
-    {
-      title: "Active Students",
-      value: activeStudents,
-      icon: UserCheck,
-      color: "text-green-400",
-      background: "bg-green-500/10",
-    },
-    {
-      title: "Blocked Students",
-      value: blockedStudents,
-      icon: UserX,
-      color: "text-red-400",
-      background: "bg-red-500/10",
-    },
-  ];
-
-  const filters = [
-    { label: "All Students", value: "all" },
-    { label: "Active", value: "active" },
-    { label: "Blocked", value: "blocked" },
-  ];
-
   return (
-    <div className="space-y-6">
+    <div className="w-full min-w-0 space-y-5">
       {/* PAGE HEADER */}
 
-      <div className="flex flex-wrap items-center justify-between gap-4">
+      <div
+        className="flex flex-wrap items-center
+        justify-between gap-4"
+      >
         <div>
-          <h1 className="text-2xl sm:text-3xl font-bold">Manage Students</h1>
+          <p className="mb-1 text-xs text-campus-muted">User management</p>
 
-          <p className="text-sm text-campus-muted mt-1">
-            View and manage registered CampusBuzz students.
+          <h1 className="text-2xl font-semibold tracking-tight">Students</h1>
+
+          <p className="mt-1 text-sm text-campus-muted">
+            Manage student accounts and platform access.
           </p>
         </div>
 
         <button
-          onClick={fetchStudents}
+          type="button"
           disabled={loading || updating}
-          className="flex items-center gap-2 bg-campus-card border border-campus-border hover:border-campus-primary px-4 py-2.5 rounded-xl text-sm font-medium disabled:opacity-50"
+          onClick={() => setRefreshKey((previous) => previous + 1)}
+          className="campus-button-secondary
+            flex items-center gap-2 disabled:opacity-50"
         >
-          <RefreshCw size={17} className={loading ? "animate-spin" : ""} />
+          <RefreshCw
+            size={16}
+            className={loading ? "animate-spin motion-reduce:animate-none" : ""}
+          />
           Refresh
         </button>
       </div>
 
-      {/* STATISTICS */}
+      {/* STATISTIC CARDS */}
 
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        {stats.map((stat) => {
-          const Icon = stat.icon;
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+        {stats.map((item, index) => {
+          const Icon = item.icon;
 
           return (
-            <div
-              key={stat.title}
-              className="bg-campus-card border border-campus-border rounded-2xl p-5"
+            <motion.div
+              key={item.title}
+              initial={reduceMotion ? false : { opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{
+                duration: reduceMotion ? 0 : 0.3,
+                delay: reduceMotion ? 0 : index * 0.07,
+              }}
             >
-              <div className="flex items-center justify-between">
-                <p className="text-sm text-campus-muted">{stat.title}</p>
+              <Card className="space-y-3 p-4">
+                <div className="flex items-center justify-between gap-2">
+                  <p className="text-xs font-medium text-campus-muted">
+                    {item.title}
+                  </p>
 
-                <div
-                  className={`w-10 h-10 rounded-xl flex items-center justify-center ${stat.background} ${stat.color}`}
-                >
-                  <Icon size={21} />
+                  <div
+                    className="flex size-9 shrink-0
+                      items-center justify-center rounded-lg"
+                    style={{
+                      color: item.color,
+                      backgroundColor: `color-mix(
+                        in srgb,
+                        ${item.color} 12%,
+                        transparent
+                      )`,
+                    }}
+                  >
+                    <Icon size={19} strokeWidth={1.8} />
+                  </div>
                 </div>
-              </div>
 
-              <h2 className="text-3xl font-bold mt-3">
-                {loading || error ? "—" : stat.value}
-              </h2>
-            </div>
+                {loading ? (
+                  <Skeleton className="h-8 w-20" />
+                ) : error ? (
+                  <span className="text-2xl text-campus-muted">—</span>
+                ) : (
+                  <div className="text-2xl font-semibold tabular-nums">
+                    <NumberFlow value={item.value} animated={!reduceMotion} />
+                  </div>
+                )}
+              </Card>
+            </motion.div>
           );
         })}
       </div>
 
-      {/* STUDENTS SECTION */}
+      {/* STUDENTS TABLE */}
 
-      <section className="bg-campus-card border border-campus-border rounded-2xl overflow-hidden">
+      <Card className="overflow-hidden">
+        {/* TABLE HEADER */}
+
+        <div className="border-b border-campus-border p-4">
+          <h2 className="text-sm font-semibold">Student directory</h2>
+
+          <p className="mt-1 text-xs text-campus-muted">
+            View and manage registered student accounts.
+          </p>
+        </div>
+
         {/* SEARCH AND FILTERS */}
 
-        <div className="p-5 border-b border-campus-border space-y-4">
-          <div className="relative max-w-md">
+        <div
+          className="flex flex-wrap items-center
+          gap-3 border-b border-campus-border p-4"
+        >
+          <div className="relative min-w-[180px] flex-1">
             <Search
-              size={18}
-              className="absolute left-4 top-1/2 -translate-y-1/2 text-campus-muted"
+              size={17}
+              className="absolute left-3 top-1/2
+                -translate-y-1/2 text-campus-muted"
             />
 
             <input
               type="text"
-              placeholder="Search students..."
-              aria-label="Search students"
               value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              className="w-full bg-campus-bg border border-campus-border rounded-xl pl-11 pr-4 py-3 text-sm outline-none focus:border-campus-primary"
+              aria-label="Search students"
+              placeholder="Search name, username or email..."
+              onChange={(event) => {
+                setSearch(event.target.value);
+                setPage(1);
+              }}
+              className="campus-input w-full pl-10 pr-9 text-sm"
             />
+
+            {search && (
+              <button
+                type="button"
+                aria-label="Clear search"
+                onClick={() => {
+                  setSearch("");
+                  setPage(1);
+                }}
+                className="absolute right-3 top-1/2
+                  -translate-y-1/2 text-campus-muted"
+              >
+                <X size={16} />
+              </button>
+            )}
           </div>
 
-          <div className="flex flex-wrap gap-2">
-            {filters.map((filter) => (
-              <button
-                key={filter.value}
-                onClick={() => setActiveFilter(filter.value)}
-                className={`px-4 py-2 rounded-xl text-sm font-medium transition-colors ${
-                  activeFilter === filter.value
-                    ? "bg-campus-primary text-white"
-                    : "bg-campus-bg text-campus-muted hover:text-campus-text"
-                }`}
-              >
-                {filter.label}
-              </button>
-            ))}
-          </div>
+          <select
+            value={status}
+            aria-label="Filter by account status"
+            onChange={(event) => {
+              setStatus(event.target.value);
+              setPage(1);
+            }}
+            className="campus-input text-sm"
+          >
+            <option value="all">All statuses</option>
+            <option value="unblocked">Unblocked</option>
+            <option value="blocked">Blocked</option>
+          </select>
+
+          <select
+            value={sort}
+            aria-label="Sort students"
+            onChange={(event) => {
+              setSort(event.target.value);
+              setPage(1);
+            }}
+            className="campus-input text-sm"
+          >
+            <option value="newest">Newest first</option>
+            <option value="oldest">Oldest first</option>
+            <option value="name">Name A–Z</option>
+          </select>
         </div>
 
-        {/* LOADING STATE */}
+        {/* TABLE CONTENT */}
 
         {loading ? (
-          <div className="flex flex-col items-center py-16">
-            <div className="w-8 h-8 border-4 border-campus-border border-t-campus-primary rounded-full animate-spin" />
-
-            <p className="text-sm text-campus-muted mt-4">
-              Loading students...
-            </p>
+          <div className="p-4">
+            <TableSkeleton rows={8} />
           </div>
         ) : error ? (
-          /* ERROR STATE */
+          <div
+            className="flex min-h-64 flex-col
+            items-center justify-center gap-3 p-6 text-center"
+          >
+            <AlertTriangle size={30} className="text-campus-danger" />
 
-          <div className="text-center py-16">
-            <p className="font-semibold">Unable to load students</p>
+            <p className="text-sm text-campus-muted">{error}</p>
 
             <button
-              onClick={fetchStudents}
-              className="text-campus-primary text-sm mt-3"
+              type="button"
+              onClick={() => setRefreshKey((previous) => previous + 1)}
+              className="campus-button-secondary"
             >
-              Try Again
+              Try again
             </button>
           </div>
-        ) : filteredStudents.length === 0 ? (
-          /* EMPTY STATE */
-
-          <div className="flex flex-col items-center py-16">
-            <Users size={42} className="text-campus-muted mb-4" />
-
-            <h3 className="font-semibold">No students found</h3>
-
-            <p className="text-sm text-campus-muted mt-1">
-              Try changing your search or filter.
-            </p>
-          </div>
-        ) : (
-          /* STUDENTS TABLE */
-
+        ) : visibleStudents.length > 0 ? (
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[750px] text-left">
-              <thead className="bg-campus-bg text-campus-muted text-xs uppercase">
-                <tr>
-                  <th className="px-5 py-4">Student</th>
-                  <th className="px-5 py-4">Email</th>
-                  <th className="px-5 py-4">Joined</th>
-                  <th className="px-5 py-4">Status</th>
-                  <th className="px-5 py-4">Actions</th>
+            <table className="w-full min-w-[720px] text-left">
+              <thead
+                className="border-b border-campus-border
+                bg-campus-secondary/40"
+              >
+                <tr className="text-xs font-medium text-campus-muted">
+                  <th className="px-4 py-3">Student</th>
+                  <th className="px-4 py-3">Email</th>
+                  <th className="px-4 py-3">Joined</th>
+                  <th className="px-4 py-3">Status</th>
+                  <th className="px-4 py-3 text-right">Action</th>
                 </tr>
               </thead>
 
               <tbody className="divide-y divide-campus-border">
-                {filteredStudents.map((student) => (
-                  <tr
+                {visibleStudents.map((student, index) => (
+                  <motion.tr
                     key={student._id}
-                    className="hover:bg-campus-bg/50 transition-colors"
+                    initial={reduceMotion ? false : { opacity: 0 }}
+                    animate={{ opacity: 1 }}
+                    transition={{
+                      duration: reduceMotion ? 0 : 0.25,
+                      delay: reduceMotion ? 0 : index * 0.035,
+                    }}
+                    className="transition-colors hover:bg-campus-surface/40"
                   >
                     {/* STUDENT */}
 
-                    <td className="px-5 py-4">
+                    <td className="px-4 py-3.5">
                       <div className="flex items-center gap-3">
-                        <div className="w-10 h-10 shrink-0 rounded-full bg-campus-primary/10 flex items-center justify-center overflow-hidden">
-                          {student.avatar ? (
-                            <img
-                              src={student.avatar}
-                              alt={student.name}
-                              className="w-full h-full object-cover"
-                            />
-                          ) : (
-                            <UserRound
-                              size={20}
-                              className="text-campus-primary"
-                            />
-                          )}
-                        </div>
+                        <StudentAvatar student={student} />
 
-                        <div>
-                          <p className="text-sm font-semibold">
+                        <div className="min-w-0">
+                          <p className="max-w-48 truncate text-sm font-medium">
                             {student.name}
                           </p>
 
-                          <p className="text-xs text-campus-muted mt-1">
+                          <p className="mt-0.5 text-xs text-campus-muted">
                             @{student.username}
                           </p>
                         </div>
@@ -314,157 +517,290 @@ const ManageStudents = () => {
 
                     {/* EMAIL */}
 
-                    <td className="px-5 py-4 text-sm text-campus-muted">
+                    <td className="px-4 py-3.5 text-sm text-campus-muted">
                       {student.email}
                     </td>
 
                     {/* JOINED DATE */}
 
-                    <td className="px-5 py-4 text-sm text-campus-muted">
-                      {student.createdAt
-                        ? new Date(student.createdAt).toLocaleDateString(
-                            "en-IN",
-                          )
-                        : "—"}
+                    <td
+                      className="whitespace-nowrap px-4 py-3.5
+                      text-xs text-campus-muted"
+                    >
+                      {formatDate(student.createdAt)}
                     </td>
 
                     {/* STATUS */}
 
-                    <td className="px-5 py-4">
+                    <td className="px-4 py-3.5">
                       <span
-                        className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold ${
-                          student.isBlocked
-                            ? "bg-red-500/10 text-red-400"
-                            : "bg-green-500/10 text-green-400"
-                        }`}
-                      >
-                        <span
-                          className={`w-1.5 h-1.5 rounded-full ${
-                            student.isBlocked ? "bg-red-400" : "bg-green-400"
+                        className={`inline-flex items-center gap-1.5
+                          rounded-full px-2.5 py-1
+                          text-xs font-medium
+                          ${
+                            student.isBlocked
+                              ? "bg-campus-danger/10 text-campus-danger"
+                              : "bg-campus-success/10 text-campus-success"
                           }`}
+                      >
+                        <motion.span
+                          key={String(student.isBlocked)}
+                          initial={reduceMotion ? false : { scale: 0 }}
+                          animate={{ scale: 1 }}
+                          className="size-1.5 rounded-full bg-current"
                         />
 
-                        {student.isBlocked ? "Blocked" : "Active"}
+                        {student.isBlocked ? "Blocked" : "Unblocked"}
                       </span>
                     </td>
 
-                    {/* ACTIONS */}
+                    {/* ACTION */}
 
-                    <td className="px-5 py-4">
+                    <td className="px-4 py-3.5 text-right">
                       <button
+                        type="button"
+                        disabled={updating}
                         onClick={() => setSelectedStudent(student)}
-                        className={`flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-semibold ${
-                          student.isBlocked
-                            ? "bg-green-500/10 text-green-400 hover:bg-green-500/20"
-                            : "bg-red-500/10 text-red-400 hover:bg-red-500/20"
-                        }`}
+                        className={`inline-flex items-center gap-1.5
+                          rounded-lg border border-campus-border
+                          px-3 py-1.5 text-xs font-medium
+                          transition-colors disabled:opacity-50
+                          ${
+                            student.isBlocked
+                              ? "text-campus-success hover:bg-campus-success/10"
+                              : "text-campus-danger hover:bg-campus-danger/10"
+                          }`}
                       >
                         {student.isBlocked ? (
-                          <UserCheck size={15} />
+                          <ShieldCheck size={14} />
                         ) : (
-                          <ShieldBan size={15} />
+                          <ShieldBan size={14} />
                         )}
 
                         {student.isBlocked ? "Unblock" : "Block"}
                       </button>
                     </td>
-                  </tr>
+                  </motion.tr>
                 ))}
               </tbody>
             </table>
           </div>
-        )}
+        ) : (
+          /* EMPTY STATE */
 
-        {/* TABLE FOOTER */}
+          <div
+            className="flex min-h-64 flex-col
+            items-center justify-center p-6 text-center"
+          >
+            <div
+              className="mb-3 flex size-12 items-center
+              justify-center rounded-full bg-campus-surface"
+            >
+              <UserRound size={24} className="text-campus-muted" />
+            </div>
 
-        {!loading && !error && (
-          <div className="px-5 py-4 border-t border-campus-border text-sm text-campus-muted">
-            Showing {filteredStudents.length} of {students.length} students
+            <p className="text-sm font-semibold">No students found</p>
+
+            <p className="mt-1 text-xs text-campus-muted">
+              {totalStudents === 0
+                ? "Registered students will appear here."
+                : "Try changing your search or filters."}
+            </p>
+
+            {totalStudents > 0 && (
+              <button
+                type="button"
+                onClick={resetFilters}
+                className="campus-button-secondary mt-4"
+              >
+                Reset filters
+              </button>
+            )}
           </div>
         )}
-      </section>
+
+        {/* PAGINATION */}
+
+        {!loading && !error && (
+          <div
+            className="flex flex-wrap items-center
+            justify-between gap-3 border-t
+            border-campus-border p-4"
+          >
+            <p className="text-xs text-campus-muted">
+              Showing {filteredStudents.length === 0 ? 0 : startIndex + 1}
+              {"–"}
+              {Math.min(startIndex + PAGE_SIZE, filteredStudents.length)}
+              {" of "}
+              {filteredStudents.length} students
+            </p>
+
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                aria-label="Previous page"
+                disabled={currentPage === 1}
+                onClick={() => setPage(currentPage - 1)}
+                className="campus-icon-button disabled:opacity-30"
+              >
+                <ChevronLeft size={18} />
+              </button>
+
+              <span className="px-2 text-xs text-campus-muted">
+                Page {currentPage} of {totalPages}
+              </span>
+
+              <button
+                type="button"
+                aria-label="Next page"
+                disabled={currentPage === totalPages}
+                onClick={() => setPage(currentPage + 1)}
+                className="campus-icon-button disabled:opacity-30"
+              >
+                <ChevronRight size={18} />
+              </button>
+            </div>
+          </div>
+        )}
+      </Card>
 
       {/* CONFIRMATION MODAL */}
 
-      {selectedStudent && (
-        <div className="fixed inset-0 z-100 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="confirmation-title"
-            className="w-full max-w-md bg-campus-card border border-campus-border rounded-2xl p-6"
+      <AnimatePresence>
+        {selectedStudent && (
+          <motion.div
+            initial={{ opacity: reduceMotion ? 1 : 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: reduceMotion ? 1 : 0 }}
+            transition={{ duration: reduceMotion ? 0 : 0.2 }}
+            className="fixed inset-0 z-[100] flex
+              items-center justify-center p-4"
           >
-            <div className="flex items-center justify-between">
-              <div
-                className={`w-12 h-12 rounded-xl flex items-center justify-center ${
-                  selectedStudent.isBlocked
-                    ? "bg-green-500/10 text-green-400"
-                    : "bg-red-500/10 text-red-400"
-                }`}
-              >
-                {selectedStudent.isBlocked ? (
-                  <UserCheck size={24} />
-                ) : (
-                  <ShieldBan size={24} />
-                )}
+            {/* BACKDROP */}
+
+            <div
+              onClick={() => {
+                if (!updating) setSelectedStudent(null);
+              }}
+              className="absolute inset-0 bg-black/40 backdrop-blur-sm"
+            />
+
+            {/* MODAL */}
+
+            <motion.div
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="student-dialog-title"
+              initial={reduceMotion ? false : { scale: 0.96, y: 10 }}
+              animate={{ scale: 1, y: 0 }}
+              exit={reduceMotion ? undefined : { scale: 0.96, y: 10 }}
+              className="relative w-full max-w-md
+                rounded-xl border border-campus-border
+                bg-campus-card p-5 shadow-xl"
+            >
+              <div className="flex items-start justify-between">
+                <div
+                  className={`flex size-12 items-center
+                    justify-center rounded-xl
+                    ${
+                      selectedStudent.isBlocked
+                        ? "bg-campus-success/10 text-campus-success"
+                        : "bg-campus-danger/10 text-campus-danger"
+                    }`}
+                >
+                  {selectedStudent.isBlocked ? (
+                    <ShieldCheck size={25} />
+                  ) : (
+                    <ShieldBan size={25} />
+                  )}
+                </div>
+
+                <button
+                  type="button"
+                  aria-label="Close dialog"
+                  disabled={updating}
+                  onClick={() => setSelectedStudent(null)}
+                  className="campus-icon-button"
+                >
+                  <X size={20} />
+                </button>
               </div>
 
-              <button
-                onClick={() => setSelectedStudent(null)}
-                disabled={updating}
-                aria-label="Close confirmation"
-                className="text-campus-muted hover:text-campus-text"
+              <h2
+                id="student-dialog-title"
+                className="mt-4 text-lg font-semibold"
               >
-                <X size={22} />
-              </button>
-            </div>
+                {selectedStudent.isBlocked
+                  ? "Unblock student?"
+                  : "Block student?"}
+              </h2>
 
-            <h2 id="confirmation-title" className="text-xl font-bold mt-5">
-              {selectedStudent.isBlocked
-                ? "Unblock Student?"
-                : "Block Student?"}
-            </h2>
+              <p className="mt-2 text-sm leading-relaxed text-campus-muted">
+                {selectedStudent.isBlocked
+                  ? `${selectedStudent.name} will regain access to CampusBuzz.`
+                  : `${selectedStudent.name} will lose access to protected CampusBuzz features until their account is unblocked.`}
+              </p>
 
-            <p className="text-sm text-campus-muted leading-relaxed mt-3">
-              Are you sure you want to{" "}
-              {selectedStudent.isBlocked ? "unblock" : "block"}{" "}
-              <span className="font-semibold text-campus-text">
-                {selectedStudent.name}
-              </span>
-              ?
-              {selectedStudent.isBlocked
-                ? " They will regain access to CampusBuzz."
-                : " They will no longer be able to access protected CampusBuzz features."}
-            </p>
-
-            <div className="flex justify-end gap-3 mt-6">
-              <button
-                onClick={() => setSelectedStudent(null)}
-                disabled={updating}
-                className="px-4 py-2.5 border border-campus-border rounded-xl text-sm font-medium disabled:opacity-50"
+              <div
+                className="mt-4 flex items-center gap-3
+                rounded-lg border border-campus-border
+                bg-campus-secondary/40 p-3"
               >
-                Cancel
-              </button>
+                <StudentAvatar student={selectedStudent} />
 
-              <button
-                onClick={handleToggleBlock}
-                disabled={updating}
-                className={`px-4 py-2.5 rounded-xl text-sm font-semibold text-white disabled:opacity-50 ${
-                  selectedStudent.isBlocked
-                    ? "bg-green-600 hover:bg-green-700"
-                    : "bg-red-600 hover:bg-red-700"
-                }`}
-              >
-                {updating
-                  ? "Updating..."
-                  : selectedStudent.isBlocked
-                    ? "Unblock Student"
-                    : "Block Student"}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+                <div className="min-w-0">
+                  <p className="truncate text-sm font-medium">
+                    {selectedStudent.name}
+                  </p>
+
+                  <p className="truncate text-xs text-campus-muted">
+                    {selectedStudent.email}
+                  </p>
+                </div>
+              </div>
+
+              <div className="mt-5 flex justify-end gap-2">
+                <button
+                  type="button"
+                  autoFocus
+                  disabled={updating}
+                  onClick={() => setSelectedStudent(null)}
+                  className="campus-button-secondary"
+                >
+                  Cancel
+                </button>
+
+                <button
+                  type="button"
+                  disabled={updating}
+                  onClick={handleToggleBlock}
+                  className={`flex items-center gap-2
+                    rounded-lg px-4 py-2.5
+                    text-sm font-semibold text-white
+                    transition-opacity
+                    hover:opacity-90 disabled:opacity-50
+                    ${
+                      selectedStudent.isBlocked ? "bg-green-700" : "bg-red-700"
+                    }`}
+                >
+                  {updating && (
+                    <LoaderCircle
+                      size={16}
+                      className="animate-spin motion-reduce:animate-none"
+                    />
+                  )}
+
+                  {updating
+                    ? "Updating..."
+                    : selectedStudent.isBlocked
+                      ? "Unblock student"
+                      : "Block student"}
+                </button>
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   );
 };

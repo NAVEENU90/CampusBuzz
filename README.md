@@ -1,93 +1,73 @@
 # CampusBuzz — Student Community Platform
 
-CampusBuzz is a full-stack, Reddit-inspired student community platform designed to help college students connect, share ideas, discuss academic topics and participate in campus communities.
+A Reddit-inspired full-stack platform for students to connect, join campus communities, share posts and participate in discussions. Administrators manage accounts, communities and content through a dedicated dashboard.
 
-Built using the MERN stack, CampusBuzz provides a modern community experience with secure authentication, role-based access control, discussion forums and an administrative moderation system.
+## Links
+
+- Live frontend: https://campus-buzz-ruby.vercel.app
+- Backend health: https://campusbuzz-api-2u5p.onrender.com/api/health
+- Repository: https://github.com/NAVEENU90/CampusBuzz
 
 ## Features
 
-### Student Features
-
-- User registration and login
-- JWT-based authentication
-- Explore and join communities
-- Create and delete discussion posts
-- Upvote and downvote posts
-- Comment on discussions
-- Sort posts by newest and most popular
+### Students
+- Registration, login and role-based access
+- Home feed with latest/top sorting, pagination and compact/card views
+- Discover, join and leave communities
+- Create posts with optional image URLs, upvote/downvote, comment and delete own posts
 - Search posts and communities
-- View trending discussions
-- Discover popular communities
-- Edit personal profile
-- Change account password
-- Responsive dashboard
-- Dark-themed user interface
+- Profile editing and password changes
+- Responsive navigation and light, dark and system themes
 
-### Admin Features
+### Administrators
+- Dashboard with student, community, post and comment counts
+- Activity and student growth charts with 7, 30 and 90-day filters
+- Student account blocking/unblocking
+- Post moderation, search, filters and pagination
+- Community creation, editing and deletion
+- Account settings
 
-- Administrative dashboard with database statistics
-- Manage registered students
-- Block and unblock student accounts
-- Monitor and delete posts
-- Create, edit and delete communities
-- Search and filter students and posts
-- Role-based authorization
+## Technology stack
 
-## Technology Stack
+| Layer | Technologies |
+|---|---|
+| Frontend | React, Vite, Tailwind CSS v4, React Router, Axios |
+| UI | Lucide React, Phosphor Icons, Geist, Motion, Recharts, NumberFlow, React Hot Toast |
+| Backend | Node.js, Express, Mongoose |
+| Database | MongoDB Atlas |
+| Authentication | JWT, bcryptjs |
+| Deployment | Vercel, Render |
 
-| Frontend        | Backend    | Database      |
-| --------------- | ---------- | ------------- |
-| React.js        | Node.js    | MongoDB       |
-| Vite            | Express.js | Mongoose      |
-| Tailwind CSS v4 | JWT        | MongoDB Atlas |
-| React Router    | bcryptjs   |               |
-| Axios           | dotenv     |               |
-| Lucide React    | CORS       |               |
-| React Hot Toast |            |               |
+## Architecture
 
-## System Architecture
-
-```text
-React Frontend
-      |
-      | REST API / Axios
-      |
-Express.js Backend
-      |
-      | Mongoose ODM
-      |
-MongoDB Database
+```mermaid
+flowchart LR
+  A[React frontend] -->|Axios REST requests / Bearer JWT| B[Express API]
+  B --> C[Authentication and authorization middleware]
+  C --> D[Controllers]
+  D --> E[Mongoose models]
+  E --> F[(MongoDB)]
 ```
 
-The frontend communicates with the Express backend through REST APIs. Authentication is handled using JSON Web Tokens, while MongoDB stores users, communities, posts and comments.
-
-## Database Models
-
-| Model     | Description                                |
-| --------- | ------------------------------------------ |
-| User      | Student and administrator accounts         |
-| Community | Discussion communities and memberships     |
-| Post      | Student discussions, upvotes and downvotes |
-| Comment   | Comments associated with posts             |
-
-## Project Structure
+## Project structure
 
 ```text
 CampusBuzz/
 ├── client/
 │   ├── public/
 │   ├── src/
-│   │   ├── assets/
 │   │   ├── components/
 │   │   ├── context/
 │   │   ├── lib/
 │   │   ├── pages/
+│   │   │   ├── auth/
+│   │   │   ├── student/
+│   │   │   └── admin/
 │   │   ├── services/
 │   │   ├── App.jsx
-│   │   └── main.jsx
-│   ├── .env.example
+│   │   ├── main.jsx
+│   │   └── index.css
 │   └── package.json
-│
 ├── server/
 │   ├── config/
 │   ├── controllers/
@@ -95,217 +75,117 @@ CampusBuzz/
 │   ├── models/
 │   ├── routes/
 │   ├── scripts/
-│   │   └── seed.js
-│   ├── .env.example
 │   ├── server.js
 │   └── package.json
-│
-├── .gitignore
 └── README.md
 ```
 
-## Installation and Setup
+## Getting started
 
-### Prerequisites
-
-- Node.js
-- npm
-- MongoDB or MongoDB Atlas
-- Git
-
-### 1. Clone the repository
+Prerequisites: Node.js compatible with the project dependencies, npm and a MongoDB database. Use a separate development database.
 
 ```bash
 git clone https://github.com/NAVEENU90/CampusBuzz.git
 cd CampusBuzz
-```
-
-### 2. Configure the backend
-
-```bash
 cd server
 npm install
 ```
 
-Create a `.env` file inside the server directory.
+Create `server/.env`:
 
 ```env
 PORT=5000
 MONGO_URI=your_mongodb_connection_string
-JWT_SECRET=your_secure_jwt_secret
+JWT_SECRET=your_secure_random_secret
 CLIENT_URL=http://localhost:5173
 NODE_ENV=development
 ```
 
-Start the backend server.
+Generate a secret with `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"`.
 
 ```bash
 npm run dev
 ```
 
-### 3. Configure the frontend
-
-Open a separate terminal.
+In another terminal, from the project root:
 
 ```bash
 cd client
 npm install
 ```
 
-Create a `.env` file inside the client directory.
+Create `client/.env`:
 
 ```env
 VITE_API_URL=http://localhost:5000/api
 ```
 
-Start the frontend.
-
 ```bash
 npm run dev
 ```
 
-Open `http://localhost:5173` in your browser.
+Open http://localhost:5173. Register a student account. Provision an administrator privately in the database using a properly hashed password; public registration must never grant admin privileges. MongoDB transactions used for deletion require a replica set or supported sharded cluster (Atlas supports transactions).
 
-### 4. Configure an administrator
+## REST API overview
 
-Register a local account and update its role to `admin` in MongoDB using an authorized database management interface.
+All paths below are relative to `/api`. Protected endpoints require a Bearer token; admin endpoints also require the administrator role.
 
-Public registration creates student accounts only.
+| Method | Path | Purpose |
+|---|---|---|
+| GET | /health | Health check |
+| POST | /auth/register | Register student |
+| POST | /auth/login | Login |
+| GET | /auth/me | Current account |
+| GET | /communities | List communities |
+| GET | /communities/:id | Community details |
+| POST | /communities/:id/join | Toggle membership |
+| GET | /posts | Feed, sorting and pagination |
+| POST | /posts | Create post |
+| GET | /posts/:id | Post details |
+| DELETE | /posts/:id | Delete own post or moderate as admin |
+| PATCH | /posts/:id/vote | Set vote (1, -1, 0) |
+| GET, POST | /posts/:id/comments | List or create comments |
+| PATCH | /profile | Update profile |
+| PATCH | /profile/password | Change password |
+| GET | /search?q=keyword | Search |
+| GET | /admin/stats | Dashboard totals |
+| GET | /admin/analytics?days=7 | Analytics (7, 30, 90 days) |
+| GET | /admin/users | List users |
+| PATCH | /admin/users/:id/block | Toggle blocked status |
+| GET | /admin/posts | Moderation list |
+| POST | /admin/communities | Create community |
+| PATCH, DELETE | /admin/communities/:id | Edit or delete community |
 
-### 5. Populate demo data (Optional)
+## Data model
 
-The project includes a database seed script for development and testing.
+- User: name, username, email, password hash, avatar, role, isBlocked.
+- Community: name, slug, description, icon, members, createdBy.
+- Post: title, content, image, author, community, upvotes, downvotes.
+- Comment: post, author, content.
 
-After configuring an administrator account, run:
+All models use timestamps. Relationships use MongoDB ObjectIds.
 
-```bash
-cd server
-npm run seed
-```
+## Security design
 
-The script prepares fictional student accounts, communities, posts, comments and votes without deleting existing records.
+Password hashing, expiring JWTs, protected routes, backend role and ownership checks, blocked-account checks, input validation, restricted CORS and environment-based secrets. Never commit real environment files or publish administrator credentials.
 
-Do not use the development seed credentials in production.
+## Build and deployment
 
-## API Endpoints
+Run `npm run build` in client. Vercel uses client as root and dist as output. Render uses server as root, npm install as build command and npm start as start command. Configure VITE_API_URL on Vercel and CLIENT_URL, MONGO_URI, JWT_SECRET and NODE_ENV on Render. Verify the production API and frontend after deployment.
 
-### Authentication
+## Limitations and future improvements
 
-| Method | Endpoint           | Description            |
-| ------ | ------------------ | ---------------------- |
-| POST   | /api/auth/register | Register a student     |
-| POST   | /api/auth/login    | Login                  |
-| GET    | /api/auth/me       | Get authenticated user |
+- In-memory authentication: reload requires login; refresh tokens and token revocation are future improvements.
+- Admin pagination is client-side.
+- Images use URLs rather than file uploads.
+- Comments are flat; nested replies and notifications are future features.
+- Analytics count existing records, not an immutable audit history.
+- Dialog keyboard focus management and automated tests need further work.
 
-### Communities
+## Release status
 
-| Method | Endpoint                  | Description             |
-| ------ | ------------------------- | ----------------------- |
-| GET    | /api/communities          | Get communities         |
-| GET    | /api/communities/:id      | Get community details   |
-| POST   | /api/communities/:id/join | Join or leave community |
-
-### Posts and Comments
-
-| Method | Endpoint                | Description      |
-| ------ | ----------------------- | ---------------- |
-| GET    | /api/posts              | Get posts        |
-| POST   | /api/posts              | Create post      |
-| GET    | /api/posts/:id          | Get post details |
-| DELETE | /api/posts/:id          | Delete post      |
-| PATCH  | /api/posts/:id/vote     | Vote on post     |
-| GET    | /api/posts/:id/comments | Get comments     |
-| POST   | /api/posts/:id/comments | Add comment      |
-
-### Profile and Search
-
-| Method | Endpoint              | Description                  |
-| ------ | --------------------- | ---------------------------- |
-| PATCH  | /api/profile          | Update profile               |
-| PATCH  | /api/profile/password | Change password              |
-| GET    | /api/search?q=keyword | Search posts and communities |
-
-### Administration
-
-| Method | Endpoint                   | Description           |
-| ------ | -------------------------- | --------------------- |
-| GET    | /api/admin/stats           | Dashboard statistics  |
-| GET    | /api/admin/users           | Get users             |
-| PATCH  | /api/admin/users/:id/block | Block or unblock user |
-| GET    | /api/admin/posts           | Get all posts         |
-| DELETE | /api/admin/posts/:id       | Delete post           |
-| POST   | /api/admin/communities     | Create community      |
-| PATCH  | /api/admin/communities/:id | Update community      |
-| DELETE | /api/admin/communities/:id | Delete community      |
-
-## Security Features
-
-- Password hashing using bcryptjs
-- JWT authentication
-- Role-based access control
-- Protected frontend routes
-- Backend authentication and authorization middleware
-- Input validation
-- Environment variable management
-- Post ownership verification
-- Blocked account restrictions
-
-## Technical Concepts Implemented
-
-- MERN stack architecture
-- RESTful API development
-- MVC-inspired backend architecture
-- React Context API
-- React Hooks
-- MongoDB document relationships
-- Mongoose population
-- Search debouncing
-- Request cancellation using AbortController
-- Pagination
-- Atomic voting updates
-- Cascade deletion
-- Database seeding
-- Responsive web design
-
-## Future Enhancements
-
-- Real-time notifications
-- Persistent authentication
-- Email verification
-- Forgot password functionality
-- Nested comment replies
-- Saved posts
-- Mobile search
-- Direct messaging
-- Cloud-based image uploads
-- Community moderators
-
-## Deployment
-
-| Service | Platform |
-|---------|----------|
-| Frontend | Vercel |
-| Backend | Render |
-| Database | MongoDB Atlas |
-| Version Control | GitHub |
+The planned implementation and UI redesign have been documented. Final local tests, build and redeployment of the redesign must be confirmed before claiming the latest release is live.
 
 ## Author
 
-**Naveen U.**
-
-MERN Stack Developer
-
-GitHub: [NAVEENU90](https://github.com/NAVEENU90)
-
----
-
-## Live Demo
-
-- [CampusBuzz Website](https://campus-buzz-ruby.vercel.app)
-- [Backend API](https://campusbuzz-api-2u5p.onrender.com/api/health)
-- [GitHub Repository](https://github.com/NAVEENU90/CampusBuzz)
-
-> The backend is hosted on Render and may experience
-> a cold start after periods of inactivity.
-
-CampusBuzz — Connect. Discuss. Belong.
+Naveen U. — [GitHub](https://github.com/NAVEENU90)

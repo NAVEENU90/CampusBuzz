@@ -1,42 +1,47 @@
 import { useState, useEffect, useRef } from "react";
 import { Link, useNavigate } from "react-router-dom";
+import CommunityIcon from "../common/CommunityIcon";
+import { Skeleton } from "../common/Skeleton";
 import {
   MessagesSquare,
   Search,
   Plus,
   ChevronDown,
+  ChevronRight,
   Menu,
   User,
   LogOut,
   Settings,
-  LoaderCircle,
+  SunMoon,
   X,
-  ChevronRight,
 } from "lucide-react";
+
+import toast from "react-hot-toast";
 
 import { useAuth } from "../../context/AuthContext";
 import { searchCampusBuzz } from "../../services/searchService";
-import toast from "react-hot-toast";
+import ThemeToggle from "../common/ThemeToggle";
 
 const Navbar = ({ onMenuClick }) => {
   const { user, logout } = useAuth();
 
   const navigate = useNavigate();
+
   const dropdownRef = useRef(null);
   const searchRef = useRef(null);
+  const inputRef = useRef(null);
 
   const [search, setSearch] = useState("");
-  const [showDropdown, setShowDropdown] = useState(false);
   const [showSearch, setShowSearch] = useState(false);
+  const [showDropdown, setShowDropdown] = useState(false);
+
   const [searchLoading, setSearchLoading] = useState(false);
-  const [searchError, setSearchError] = useState(false);
+  const [searchError, setSearchError] = useState("");
 
   const [results, setResults] = useState({
     posts: [],
     communities: [],
   });
-
-  // GENERATE USER INITIALS
 
   const initials =
     user?.name
@@ -47,22 +52,22 @@ const Navbar = ({ onMenuClick }) => {
       .join("")
       .toUpperCase() || "U";
 
-  // SEARCH WITH DEBOUNCING
+  // LIVE SEARCH
 
   useEffect(() => {
     const query = search.trim();
 
-    if (query.length < 2 || !showSearch) {
+    if (query.length < 2) {
       setResults({ posts: [], communities: [] });
       setSearchLoading(false);
-      setSearchError(false);
+      setSearchError("");
       return;
     }
 
     const controller = new AbortController();
 
     setSearchLoading(true);
-    setSearchError(false);
+    setSearchError("");
     setResults({ posts: [], communities: [] });
 
     const timer = setTimeout(async () => {
@@ -75,10 +80,9 @@ const Navbar = ({ onMenuClick }) => {
             communities: data.communities || [],
           });
         }
-      } catch (error) {
+      } catch {
         if (!controller.signal.aborted) {
-          console.error(error);
-          setSearchError(true);
+          setSearchError("Unable to search. Please try again.");
         }
       } finally {
         if (!controller.signal.aborted) {
@@ -91,9 +95,9 @@ const Navbar = ({ onMenuClick }) => {
       clearTimeout(timer);
       controller.abort();
     };
-  }, [search, showSearch]);
+  }, [search]);
 
-  // CLOSE DROPDOWNS WHEN CLICKING OUTSIDE
+  // OUTSIDE CLICK AND KEYBOARD SHORTCUTS
 
   useEffect(() => {
     const handleOutsideClick = (event) => {
@@ -106,47 +110,44 @@ const Navbar = ({ onMenuClick }) => {
       }
     };
 
-    const handleEscape = (event) => {
+    const handleKeyDown = (event) => {
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k") {
+        event.preventDefault();
+
+        setShowDropdown(false);
+        setShowSearch(true);
+
+        inputRef.current?.focus();
+      }
+
       if (event.key === "Escape") {
         setShowDropdown(false);
         setShowSearch(false);
+
+        inputRef.current?.blur();
       }
     };
 
     document.addEventListener("mousedown", handleOutsideClick);
-    document.addEventListener("keydown", handleEscape);
+
+    document.addEventListener("keydown", handleKeyDown);
 
     return () => {
       document.removeEventListener("mousedown", handleOutsideClick);
 
-      document.removeEventListener("keydown", handleEscape);
+      document.removeEventListener("keydown", handleKeyDown);
     };
   }, []);
-
-  // HANDLE SEARCH INPUT
-
-  const handleSearchChange = (event) => {
-    setSearch(event.target.value);
-    setShowSearch(true);
-    setShowDropdown(false);
-  };
-
-  // CLEAR SEARCH
 
   const clearSearch = () => {
     setSearch("");
     setShowSearch(false);
-    setResults({
-      posts: [],
-      communities: [],
-    });
+    setSearchError("");
+    setResults({ posts: [], communities: [] });
   };
-
-  // HANDLE LOGOUT
 
   const handleLogout = () => {
     setShowDropdown(false);
-    clearSearch();
 
     logout();
 
@@ -157,30 +158,64 @@ const Navbar = ({ onMenuClick }) => {
 
   const hasResults = results.posts.length > 0 || results.communities.length > 0;
 
-  return (
-    <header className="sticky top-0 z-50 bg-campus-card border-b border-campus-border">
-      <div className="h-18 px-4 lg:px-8 flex items-center justify-between gap-4">
-        {/* LOGO AND MOBILE MENU */}
+  // REUSABLE AVATAR
 
-        <div className="flex items-center gap-3">
+  const renderAvatar = (size = "size-9") => (
+    <div
+      className={`${size} shrink-0 overflow-hidden rounded-full
+        bg-campus-secondary text-campus-primary
+        flex items-center justify-center font-semibold`}
+    >
+      {user?.avatar ? (
+        <img
+          src={user.avatar}
+          alt={user.name || "User avatar"}
+          className="size-full object-cover"
+        />
+      ) : (
+        initials
+      )}
+    </div>
+  );
+
+  return (
+    <header
+      className="sticky top-0 z-50
+        border-b border-campus-border bg-campus-card"
+    >
+      <div
+        className="flex flex-wrap items-center
+          justify-between gap-x-3 gap-y-2
+          px-3 py-2 sm:px-5 md:flex-nowrap md:h-14 md:py-0"
+      >
+        {/* LOGO AND SIDEBAR TOGGLE */}
+
+        <div className="order-1 flex shrink-0 items-center gap-2">
           <button
             type="button"
-            aria-label="Open navigation"
+            aria-label="Toggle navigation"
+            title="Toggle navigation"
             onClick={onMenuClick}
-            className="lg:hidden p-2 rounded-lg hover:bg-campus-bg"
+            className="campus-icon-button"
           >
-            <Menu size={24} />
+            <Menu size={22} strokeWidth={1.8} />
           </button>
 
-          <Link to="/" className="flex items-center gap-2.5">
-            <div className="w-10 h-10 rounded-xl bg-campus-primary flex items-center justify-center">
-              <MessagesSquare size={22} className="text-white" />
+          <Link to="/" className="flex items-center gap-2">
+            <div
+              className="flex size-9 items-center
+                justify-center rounded-full
+                bg-campus-primary text-campus-on-primary"
+            >
+              <MessagesSquare size={21} strokeWidth={2} />
             </div>
 
-            <h1 className="hidden sm:block text-xl font-bold tracking-tight">
-              campus
-              <span className="text-campus-primary">buzz.</span>
-            </h1>
+            <span
+              className="text-xl font-bold
+                tracking-tight text-campus-primary"
+            >
+              campusbuzz.
+            </span>
           </Link>
         </div>
 
@@ -188,204 +223,238 @@ const Navbar = ({ onMenuClick }) => {
 
         <div
           ref={searchRef}
-          className="hidden md:block flex-1 max-w-xl relative"
+          className="relative order-3 w-full
+            md:order-2 md:mx-4 md:max-w-xl md:flex-1"
         >
-          <div className="relative">
+          <div
+            className="flex h-10 items-center gap-2
+              rounded-full border border-transparent
+              bg-campus-surface px-3
+              focus-within:border-campus-primary"
+          >
             <Search
               size={19}
-              className="absolute left-4 top-1/2 -translate-y-1/2 text-campus-muted"
+              strokeWidth={1.8}
+              className="shrink-0 text-campus-muted"
             />
 
             <input
+              ref={inputRef}
               type="text"
               aria-label="Search CampusBuzz"
-              aria-expanded={showSearch && search.trim().length >= 2}
-              aria-controls="campus-search-results"
+              placeholder="Search CampusBuzz"
+              maxLength={100}
+              autoComplete="off"
               value={search}
-              onChange={handleSearchChange}
               onFocus={() => {
                 setShowSearch(true);
                 setShowDropdown(false);
               }}
-              maxLength={100}
-              autoComplete="off"
-              placeholder="Search CampusBuzz..."
-              className="w-full h-11 bg-campus-bg border border-campus-border rounded-full pl-12 pr-12 text-sm outline-none focus:border-campus-primary focus:ring-4 focus:ring-campus-primary/5 transition-all"
+              onChange={(event) => {
+                setSearch(event.target.value);
+                setShowSearch(true);
+              }}
+              className="min-w-0 flex-1 bg-transparent
+                text-sm text-campus-text
+                placeholder:text-campus-muted
+                outline-none focus-visible:outline-none"
             />
 
-            {search && (
+            {search ? (
               <button
                 type="button"
-                onClick={clearSearch}
                 aria-label="Clear search"
-                className="absolute right-4 top-1/2 -translate-y-1/2 text-campus-muted hover:text-campus-text"
+                onClick={clearSearch}
+                className="campus-icon-button p-1"
               >
-                <X size={18} />
+                <X size={16} />
               </button>
+            ) : (
+              <kbd
+                className="hidden shrink-0 rounded-md
+                  border border-campus-border px-1.5 py-0.5
+                  text-[10px] text-campus-muted lg:block"
+              >
+                Ctrl K
+              </kbd>
             )}
           </div>
 
-          {/* SEARCH RESULTS DROPDOWN */}
+          {/* SEARCH RESULTS */}
 
-          {showSearch && search.trim().length >= 2 && (
+          {showSearch && (
             <div
-              id="campus-search-results"
-              className="absolute top-full left-0 right-0 mt-3 bg-campus-card border border-campus-border rounded-2xl shadow-2xl overflow-hidden"
+              className="absolute left-0 right-0 top-full
+                mt-2 max-h-[65vh] overflow-y-auto
+                rounded-xl border border-campus-border
+                bg-campus-card p-2 shadow-lg
+                animate-slide-up"
             >
-              <div className="max-h-105 overflow-y-auto p-3">
-                {/* LOADING STATE */}
+              {search.trim().length < 2 ? (
+                <div className="px-4 py-6 text-center">
+                  <Search
+                    size={24}
+                    className="mx-auto mb-2 text-campus-muted"
+                  />
 
-                {searchLoading ? (
-                  <div className="flex items-center justify-center gap-3 py-8">
-                    <LoaderCircle
-                      size={21}
-                      className="animate-spin text-campus-primary"
-                    />
+                  <p className="font-medium">Find your next conversation</p>
 
-                    <span className="text-sm text-campus-muted">
-                      Searching...
-                    </span>
-                  </div>
-                ) : searchError ? (
-                  /* ERROR STATE */
+                  <p className="mt-1 text-xs text-campus-muted">
+                    Search posts and communities using at least 2 characters.
+                  </p>
+                </div>
+              ) : searchLoading ? (
+                <div role="status" aria-label="Searching" className="space-y-4 p-4">
+                  <Skeleton className="h-3 w-24" />
+                  {Array.from({ length: 3 }).map((_, index) => (
+                    <div key={index} className="flex items-center gap-3">
+                      <Skeleton className="size-9 shrink-0 rounded-full" />
+                      <div className="min-w-0 flex-1 space-y-2">
+                        <Skeleton className="h-3 w-3/4" />
+                        <Skeleton className="h-2.5 w-1/2" />
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              ) : searchError ? (
+                <p className="p-4 text-center text-campus-danger">
+                  {searchError}
+                </p>
+              ) : !hasResults ? (
+                <div className="px-4 py-6 text-center">
+                  <p className="font-medium">No results found</p>
 
-                  <div className="py-8 text-center">
-                    <p className="text-sm text-red-400">
-                      Search failed. Please try again.
-                    </p>
-                  </div>
-                ) : !hasResults ? (
-                  /* EMPTY STATE */
+                  <p className="mt-1 text-xs text-campus-muted">
+                    Try a different search term.
+                  </p>
+                </div>
+              ) : (
+                <>
+                  {/* COMMUNITIES */}
 
-                  <div className="py-8 text-center">
-                    <Search
-                      size={30}
-                      className="mx-auto text-campus-muted mb-3"
-                    />
+                  {results.communities.length > 0 && (
+                    <div>
+                      <p
+                        className="px-3 py-2 text-xs
+                          font-semibold text-campus-muted"
+                      >
+                        Communities
+                      </p>
 
-                    <p className="text-sm font-semibold">No results found</p>
+                      {results.communities.map((community) => (
+                        <Link
+                          key={community._id}
+                          to={`/communities/${community._id}`}
+                          onClick={clearSearch}
+                          className="flex items-center gap-3
+                            rounded-lg px-3 py-2.5
+                            hover:bg-campus-surface"
+                        >
+                          <CommunityIcon community={community} size="md" />
 
-                    <p className="text-xs text-campus-muted mt-2">
-                      Try searching with a different keyword.
-                    </p>
-                  </div>
-                ) : (
-                  <>
-                    {/* COMMUNITY RESULTS */}
+                          <div className="min-w-0 flex-1">
+                            <p className="truncate font-medium">
+                              {community.name}
+                            </p>
 
-                    {results.communities.length > 0 && (
-                      <div>
-                        <p className="px-3 py-2 text-xs font-semibold uppercase tracking-wider text-campus-muted">
-                          Communities
-                        </p>
+                            <p className="text-xs text-campus-muted">
+                              {community.members?.length || 0} members
+                            </p>
+                          </div>
 
-                        {results.communities.map((community) => (
-                          <Link
-                            key={community._id}
-                            to={`/communities/${community._id}`}
-                            onClick={clearSearch}
-                            className="flex items-center gap-3 p-3 rounded-xl hover:bg-campus-bg transition-colors"
+                          <ChevronRight
+                            size={16}
+                            className="text-campus-muted"
+                          />
+                        </Link>
+                      ))}
+                    </div>
+                  )}
+
+                  {/* POSTS */}
+
+                  {results.posts.length > 0 && (
+                    <div
+                      className={
+                        results.communities.length > 0
+                          ? "mt-2 border-t border-campus-border pt-2"
+                          : ""
+                      }
+                    >
+                      <p
+                        className="px-3 py-2 text-xs
+                          font-semibold text-campus-muted"
+                      >
+                        Posts
+                      </p>
+
+                      {results.posts.map((post) => (
+                        <Link
+                          key={post._id}
+                          to={`/posts/${post._id}`}
+                          onClick={clearSearch}
+                          className="flex items-center gap-3
+                            rounded-lg px-3 py-2.5
+                            hover:bg-campus-surface"
+                        >
+                          <div
+                            className="flex size-9 shrink-0
+                              items-center justify-center
+                              rounded-full bg-campus-surface"
                           >
-                            <div className="w-10 h-10 shrink-0 rounded-xl bg-campus-primary/10 text-campus-primary flex items-center justify-center">
-                              {community.icon ? (
-                                <span className="text-xl">
-                                  {community.icon}
-                                </span>
-                              ) : (
-                                <MessagesSquare size={20} />
-                              )}
-                            </div>
-
-                            <div className="flex-1 min-w-0">
-                              <p className="text-sm font-semibold truncate">
-                                c/{community.name}
-                              </p>
-
-                              <p className="text-xs text-campus-muted mt-1">
-                                {community.members?.length || 0} members
-                              </p>
-                            </div>
-
-                            <ChevronRight
-                              size={16}
+                            <MessagesSquare
+                              size={17}
                               className="text-campus-muted"
                             />
-                          </Link>
-                        ))}
-                      </div>
-                    )}
+                          </div>
 
-                    {/* DIVIDER */}
+                          <div className="min-w-0 flex-1">
+                            <p className="truncate font-medium">{post.title}</p>
 
-                    {results.communities.length > 0 &&
-                      results.posts.length > 0 && (
-                        <div className="border-t border-campus-border my-3" />
-                      )}
+                            <p className="truncate text-xs text-campus-muted">
+                              {post.community?.name || "Community"}
+                            </p>
+                          </div>
 
-                    {/* POST RESULTS */}
-
-                    {results.posts.length > 0 && (
-                      <div>
-                        <p className="px-3 py-2 text-xs font-semibold uppercase tracking-wider text-campus-muted">
-                          Posts
-                        </p>
-
-                        {results.posts.map((post) => (
-                          <Link
-                            key={post._id}
-                            to={`/posts/${post._id}`}
-                            onClick={clearSearch}
-                            className="flex items-center gap-3 p-3 rounded-xl hover:bg-campus-bg transition-colors"
-                          >
-                            <div className="w-10 h-10 shrink-0 rounded-xl bg-campus-primary/10 text-campus-primary flex items-center justify-center">
-                              <MessagesSquare size={20} />
-                            </div>
-
-                            <div className="flex-1 min-w-0">
-                              <p className="text-sm font-semibold truncate">
-                                {post.title}
-                              </p>
-
-                              <p className="text-xs text-campus-muted mt-1">
-                                c/{post.community?.name || "Community"}
-                              </p>
-                            </div>
-
-                            <ChevronRight
-                              size={16}
-                              className="text-campus-muted"
-                            />
-                          </Link>
-                        ))}
-                      </div>
-                    )}
-                  </>
-                )}
-              </div>
+                          <ChevronRight
+                            size={16}
+                            className="text-campus-muted"
+                          />
+                        </Link>
+                      ))}
+                    </div>
+                  )}
+                </>
+              )}
             </div>
           )}
         </div>
 
         {/* RIGHT SECTION */}
 
-        <div className="flex items-center gap-2 sm:gap-4">
+        <div
+          className="order-2 flex shrink-0
+            items-center gap-1 sm:gap-3 md:order-3"
+        >
           {/* CREATE POST */}
 
           <Link
             to="/create-post"
             aria-label="Create post"
-            className="flex items-center gap-2 bg-campus-primary hover:bg-campus-hover text-white px-3 sm:px-4 py-2.5 rounded-xl text-sm font-medium transition-colors"
+            title="Create post"
+            className="flex items-center gap-1.5
+              rounded-full px-2 py-2
+              font-medium hover:bg-campus-surface
+              sm:px-3"
           >
-            <Plus size={19} />
+            <Plus size={23} strokeWidth={1.8} />
 
-            <span className="hidden sm:block">Create Post</span>
+            <span className="hidden sm:block">Create</span>
           </Link>
-
-          <div className="hidden sm:block h-8 w-px bg-campus-border" />
 
           {/* PROFILE DROPDOWN */}
 
-          <div className="relative" ref={dropdownRef}>
+          <div ref={dropdownRef} className="relative">
             <button
               type="button"
               aria-label="Account menu"
@@ -394,91 +463,97 @@ const Navbar = ({ onMenuClick }) => {
                 setShowDropdown((prev) => !prev);
                 setShowSearch(false);
               }}
-              className="flex items-center gap-2 p-1.5 rounded-xl hover:bg-campus-bg transition-colors"
+              className="flex items-center gap-1
+                rounded-full p-1 hover:bg-campus-surface"
             >
-              {/* USER AVATAR */}
-
-              {user?.avatar ? (
-                <img
-                  src={user.avatar}
-                  alt={user.name || "Profile"}
-                  className="w-10 h-10 rounded-full object-cover border border-campus-border"
-                />
-              ) : (
-                <div className="w-10 h-10 rounded-full bg-campus-primary/10 text-campus-primary flex items-center justify-center font-semibold text-sm">
-                  {initials}
-                </div>
-              )}
-
-              {/* USER DETAILS */}
-
-              <div className="hidden xl:block text-left">
-                <p className="text-sm font-semibold">{user?.name || "User"}</p>
-
-                <p className="text-xs text-campus-muted">
-                  {user?.role === "admin" ? "Admin" : "Student"}
-                </p>
-              </div>
+              {renderAvatar()}
 
               <ChevronDown
-                size={16}
-                className={`hidden sm:block text-campus-muted transition-transform ${
-                  showDropdown ? "rotate-180" : ""
-                }`}
+                size={15}
+                className={`hidden text-campus-muted
+                  transition-transform sm:block
+                  ${showDropdown ? "rotate-180" : ""}`}
               />
             </button>
 
-            {/* ACCOUNT DROPDOWN */}
-
             {showDropdown && (
-              <div className="absolute right-0 top-full mt-3 w-64 bg-campus-card border border-campus-border rounded-2xl shadow-xl p-2">
-                {/* ACCOUNT INFORMATION */}
+              <div
+                className="absolute right-0 top-full z-50
+                  mt-3 w-72 max-w-[calc(100vw-24px)]
+                  rounded-xl border border-campus-border
+                  bg-campus-card p-2 shadow-xl
+                  animate-slide-up"
+              >
+                {/* USER INFORMATION */}
 
-                <div className="px-3 py-3 border-b border-campus-border mb-2">
-                  <p className="font-semibold text-sm">{user?.name}</p>
+                <div className="flex items-center gap-3 px-3 py-3">
+                  {renderAvatar("size-11")}
 
-                  <p className="text-xs text-campus-muted mt-1">
-                    @{user?.username}
-                  </p>
+                  <div className="min-w-0">
+                    <p className="truncate font-semibold">{user?.name}</p>
 
-                  <p className="text-xs text-campus-muted mt-1 truncate">
-                    {user?.email}
-                  </p>
+                    <p className="truncate text-xs text-campus-muted">
+                      @{user?.username}
+                    </p>
+
+                    <p className="truncate text-xs text-campus-muted">
+                      {user?.email}
+                    </p>
+                  </div>
                 </div>
 
-                {/* MY PROFILE */}
+                <div className="my-1 border-t border-campus-border" />
+
+                {/* PROFILE */}
 
                 <Link
                   to="/profile"
                   onClick={() => setShowDropdown(false)}
-                  className="flex items-center gap-3 px-3 py-3 rounded-xl text-sm hover:bg-campus-bg"
+                  className="campus-nav-item"
                 >
-                  <User size={18} />
-                  My Profile
+                  <User size={19} strokeWidth={1.8} />
+                  View profile
                 </Link>
 
-                {/* ACCOUNT SETTINGS */}
+                {/* SETTINGS */}
 
                 <Link
                   to="/settings"
                   onClick={() => setShowDropdown(false)}
-                  className="flex items-center gap-3 px-3 py-3 rounded-xl text-sm hover:bg-campus-bg"
+                  className="campus-nav-item"
                 >
-                  <Settings size={18} />
-                  Account Settings
+                  <Settings size={19} strokeWidth={1.8} />
+                  Account settings
                 </Link>
 
-                <div className="border-t border-campus-border my-2" />
+                <div className="my-2 border-t border-campus-border" />
+
+                {/* APPEARANCE */}
+
+                <div className="px-2 py-2">
+                  <div className="mb-3 flex items-center gap-3 px-1">
+                    <SunMoon size={19} strokeWidth={1.8} />
+
+                    <span className="font-medium">Appearance</span>
+                  </div>
+
+                  <ThemeToggle />
+                </div>
+
+                <div className="my-2 border-t border-campus-border" />
 
                 {/* LOGOUT */}
 
                 <button
                   type="button"
                   onClick={handleLogout}
-                  className="w-full flex items-center gap-3 px-3 py-3 rounded-xl text-sm text-red-400 hover:bg-red-500/10 text-left"
+                  className="flex w-full items-center gap-3
+                    rounded-lg px-3 py-2.5 text-left
+                    text-campus-danger
+                    hover:bg-campus-danger/10"
                 >
-                  <LogOut size={18} />
-                  Logout
+                  <LogOut size={19} strokeWidth={1.8} />
+                  Log out
                 </button>
               </div>
             )}

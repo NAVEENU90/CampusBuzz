@@ -1,14 +1,18 @@
 import { useState, useEffect } from "react";
+import { Link } from "react-router-dom";
+
 import {
+  Pencil,
+  X,
+  Check,
   UserRound,
   Mail,
   AtSign,
-  CalendarDays,
   ShieldCheck,
-  Pencil,
-  Save,
-  X,
-  Image,
+  ChevronRight,
+  LoaderCircle,
+  Camera,
+  CalendarDays,
 } from "lucide-react";
 
 import toast from "react-hot-toast";
@@ -16,11 +20,26 @@ import toast from "react-hot-toast";
 import { useAuth } from "../../context/AuthContext";
 import { updateProfile } from "../../services/profileService";
 
+import { ProfileSkeleton } from "../../components/common/Skeleton";
+
+// INITIALS HELPER
+
+const getInitials = (name = "User") => {
+  return name
+    .trim()
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((word) => word.charAt(0))
+    .join("")
+    .toUpperCase();
+};
+
 const Profile = () => {
   const { user, setUser } = useAuth();
 
   const [editing, setEditing] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [imageError, setImageError] = useState(false);
 
   const [formData, setFormData] = useState({
     name: "",
@@ -28,7 +47,7 @@ const Profile = () => {
     avatar: "",
   });
 
-  // INITIALIZE PROFILE DATA
+  // INITIALIZE FORM
 
   useEffect(() => {
     if (user) {
@@ -40,12 +59,20 @@ const Profile = () => {
     }
   }, [user]);
 
-  // HANDLE INPUT CHANGES
+  const avatarUrl = editing ? formData.avatar.trim() : user?.avatar;
 
-  const handleChange = (e) => {
+  useEffect(() => {
+    setImageError(false);
+  }, [avatarUrl]);
+
+  // HANDLE INPUT
+
+  const handleChange = (event) => {
+    const { name, value } = event.target;
+
     setFormData((prev) => ({
       ...prev,
-      [e.target.name]: e.target.value,
+      [name]: value,
     }));
   };
 
@@ -61,245 +88,345 @@ const Profile = () => {
     setEditing(false);
   };
 
-  // UPDATE PROFILE
+  // SAVE PROFILE
 
-  const handleSubmit = async (e) => {
-    e.preventDefault();
+  const handleSubmit = async (event) => {
+    event.preventDefault();
 
     if (saving) return;
 
-    if (!formData.name.trim() || !formData.username.trim()) {
-      toast.error("Name and username are required");
+    const name = formData.name.trim();
+
+    const username = formData.username.trim().toLowerCase();
+
+    const avatar = formData.avatar.trim();
+
+    if (!name) {
+      toast.error("Name is required");
       return;
+    }
+
+    if (!/^[a-z0-9_]{3,30}$/.test(username)) {
+      toast.error("Username must contain 3–30 letters, numbers or underscores");
+      return;
+    }
+
+    if (avatar) {
+      try {
+        const url = new URL(avatar);
+
+        if (!["http:", "https:"].includes(url.protocol)) {
+          throw new Error("Invalid URL");
+        }
+      } catch {
+        toast.error("Enter a valid avatar URL");
+        return;
+      }
     }
 
     try {
       setSaving(true);
 
       const data = await updateProfile({
-        name: formData.name.trim(),
-        username: formData.username.trim(),
-        avatar: formData.avatar.trim(),
+        name,
+        username,
+        avatar,
       });
 
       setUser(data.user);
-
       setEditing(false);
 
-      toast.success(data.message);
+      toast.success("Profile updated successfully");
     } catch (error) {
-      toast.error(error.response?.data?.message || "Failed to update profile");
+      toast.error(error.response?.data?.message || "Unable to update profile");
     } finally {
       setSaving(false);
     }
   };
 
-  if (!user) return null;
+  if (!user) {
+    return <ProfileSkeleton />;
+  }
+
+  const accountType = user.role === "admin" ? "Administrator" : "Student";
 
   return (
-    <div className="space-y-5">
+    <div className="w-full min-w-0 animate-fade-in">
       {/* PAGE HEADER */}
 
-      <div>
-        <h1 className="text-2xl sm:text-3xl font-bold">My Profile</h1>
+      <header className="mb-6">
+        <h1 className="text-2xl font-bold tracking-tight">My profile</h1>
 
-        <p className="text-sm text-campus-muted mt-1">
-          View and manage your personal information.
+        <p className="mt-1 text-sm text-campus-muted">
+          Manage your personal information.
         </p>
-      </div>
+      </header>
 
-      {/* PROFILE CARD */}
+      {/* PROFILE PANEL */}
 
-      <section className="bg-campus-card border border-campus-border rounded-2xl overflow-hidden">
-        {/* BANNER */}
+      <section className="campus-panel overflow-hidden">
+        {/* PROFILE HEADER */}
 
-        <div className="h-32 bg-linear-to-r from-campus-primary/30 to-campus-secondary relative overflow-hidden">
-          <div className="absolute -top-16 -right-10 w-56 h-56 rounded-full bg-white/5" />
-        </div>
+        <div className="flex flex-wrap items-center gap-4 p-5 sm:p-6">
+          {/* AVATAR */}
 
-        <div className="px-5 sm:px-7 pb-7">
-          {/* PROFILE AVATAR */}
-
-          <div className="flex flex-wrap items-end justify-between gap-4 -mt-12 relative">
-            <div className="w-24 h-24 rounded-2xl border-4 border-campus-card bg-campus-secondary flex items-center justify-center overflow-hidden">
-              {user.avatar ? (
+          <div className="relative shrink-0">
+            <div className="flex size-20 items-center justify-center overflow-hidden rounded-full bg-campus-secondary text-2xl font-bold text-campus-primary sm:size-24">
+              {avatarUrl && !imageError ? (
                 <img
-                  src={user.avatar}
-                  alt={user.name}
-                  className="w-full h-full object-cover"
+                  key={avatarUrl}
+                  src={avatarUrl}
+                  alt="Profile avatar"
+                  onError={() => setImageError(true)}
+                  className="size-full object-cover"
                 />
               ) : (
-                <UserRound size={44} className="text-campus-primary" />
+                getInitials(editing ? formData.name : user.name)
               )}
             </div>
 
-            {!editing && (
-              <button
-                onClick={() => setEditing(true)}
-                className="flex items-center gap-2 bg-campus-primary hover:bg-campus-hover text-white px-4 py-2.5 rounded-xl text-sm font-semibold"
-              >
-                <Pencil size={16} />
-                Edit Profile
-              </button>
+            {editing && (
+              <div className="absolute bottom-0 right-0 flex size-8 items-center justify-center rounded-full border-2 border-campus-card bg-campus-primary text-campus-on-primary">
+                <Camera size={15} />
+              </div>
             )}
           </div>
 
           {/* USER INFORMATION */}
 
-          <div className="mt-4">
-            <h2 className="text-2xl font-bold">{user.name}</h2>
+          <div className="min-w-0 flex-1">
+            <h2 className="wrap-break-word text-xl font-bold">{user.name}</h2>
 
-            <p className="text-sm text-campus-muted mt-1">@{user.username}</p>
+            <p className="mt-1 truncate text-sm text-campus-muted">
+              u/{user.username}
+            </p>
 
-            <span className="inline-flex items-center gap-1.5 mt-3 bg-campus-primary/10 text-campus-primary px-3 py-1.5 rounded-full text-xs font-semibold capitalize">
-              <ShieldCheck size={15} />
-
-              {user.role}
+            <span className="mt-2 inline-flex rounded-full bg-campus-secondary px-2.5 py-1 text-xs font-medium text-campus-primary">
+              {accountType} account
             </span>
           </div>
+
+          {/* EDIT BUTTON */}
+
+          {!editing && (
+            <button
+              type="button"
+              onClick={() => setEditing(true)}
+              className="campus-button-secondary"
+            >
+              <Pencil size={16} />
+              Edit profile
+            </button>
+          )}
         </div>
-      </section>
 
-      {/* PERSONAL INFORMATION */}
+        {/* PROFILE FORM */}
 
-      <section className="bg-campus-card border border-campus-border rounded-2xl p-5 sm:p-7">
-        <h2 className="text-lg font-bold mb-6">Personal Information</h2>
+        <form
+          onSubmit={handleSubmit}
+          className="border-t border-campus-border p-5 sm:p-6"
+        >
+          <h3 className="mb-5 text-base font-semibold">Personal information</h3>
 
-        <form onSubmit={handleSubmit} className="space-y-5">
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
+          <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
             {/* FULL NAME */}
 
             <div>
-              <label className="flex items-center gap-2 text-sm font-medium mb-2">
-                <UserRound size={17} />
-                Full Name
+              <label
+                htmlFor="profile-name"
+                className="mb-2 flex items-center gap-2 text-xs font-medium text-campus-muted"
+              >
+                <UserRound size={15} />
+                Full name
               </label>
 
-              <input
-                type="text"
-                name="name"
-                value={formData.name}
-                onChange={handleChange}
-                disabled={!editing || saving}
-                required
-                className="w-full bg-campus-bg border border-campus-border rounded-xl px-4 py-3 text-sm outline-none focus:border-campus-primary disabled:opacity-70"
-              />
+              {editing ? (
+                <input
+                  id="profile-name"
+                  name="name"
+                  value={formData.name}
+                  onChange={handleChange}
+                  disabled={saving}
+                  required
+                  className="campus-input w-full"
+                />
+              ) : (
+                <p className="wrap-break-word text-sm font-medium">
+                  {user.name}
+                </p>
+              )}
             </div>
 
             {/* USERNAME */}
 
             <div>
-              <label className="flex items-center gap-2 text-sm font-medium mb-2">
-                <AtSign size={17} />
+              <label
+                htmlFor="profile-username"
+                className="mb-2 flex items-center gap-2 text-xs font-medium text-campus-muted"
+              >
+                <AtSign size={15} />
                 Username
               </label>
 
-              <input
-                type="text"
-                name="username"
-                value={formData.username}
-                onChange={handleChange}
-                disabled={!editing || saving}
-                minLength={3}
-                maxLength={30}
-                pattern="[a-zA-Z0-9_]+"
-                required
-                className="w-full bg-campus-bg border border-campus-border rounded-xl px-4 py-3 text-sm outline-none focus:border-campus-primary disabled:opacity-70"
-              />
+              {editing ? (
+                <input
+                  id="profile-username"
+                  name="username"
+                  value={formData.username}
+                  onChange={handleChange}
+                  disabled={saving}
+                  minLength={3}
+                  maxLength={30}
+                  required
+                  className="campus-input w-full"
+                />
+              ) : (
+                <p className="wrap-break-word text-sm font-medium">
+                  {user.username}
+                </p>
+              )}
             </div>
 
             {/* EMAIL */}
 
             <div>
-              <label className="flex items-center gap-2 text-sm font-medium mb-2">
-                <Mail size={17} />
-                Email Address
-              </label>
+              <div className="mb-2 flex items-center gap-2 text-xs font-medium text-campus-muted">
+                <Mail size={15} />
+                Email address
+              </div>
 
-              <input
-                type="email"
-                value={user.email}
-                disabled
-                className="w-full bg-campus-bg border border-campus-border rounded-xl px-4 py-3 text-sm opacity-70"
-              />
+              <p className="wrap-break-word text-sm font-medium">
+                {user.email}
+              </p>
+
+              {editing && (
+                <p className="mt-1 text-xs text-campus-muted">
+                  Email cannot be changed here.
+                </p>
+              )}
             </div>
 
-            {/* ACCOUNT ROLE */}
+            {/* ACCOUNT TYPE */}
 
             <div>
-              <label className="flex items-center gap-2 text-sm font-medium mb-2">
-                <ShieldCheck size={17} />
-                Account Role
-              </label>
+              <div className="mb-2 flex items-center gap-2 text-xs font-medium text-campus-muted">
+                <ShieldCheck size={15} />
+                Account type
+              </div>
 
-              <input
-                type="text"
-                value={user.role}
-                disabled
-                className="w-full bg-campus-bg border border-campus-border rounded-xl px-4 py-3 text-sm capitalize opacity-70"
-              />
+              <p className="text-sm font-medium">{accountType}</p>
             </div>
+
+            {/* MEMBER SINCE */}
+
+            {user.createdAt && (
+              <div>
+                <div className="mb-2 flex items-center gap-2 text-xs font-medium text-campus-muted">
+                  <CalendarDays size={15} />
+                  Member since
+                </div>
+
+                <p className="text-sm font-medium">
+                  {new Date(user.createdAt).toLocaleDateString("en-IN", {
+                    month: "long",
+                    year: "numeric",
+                  })}
+                </p>
+              </div>
+            )}
+
+            {/* AVATAR URL */}
+
+            {editing && (
+              <div className="sm:col-span-2">
+                <label
+                  htmlFor="profile-avatar"
+                  className="mb-2 flex items-center gap-2 text-xs font-medium text-campus-muted"
+                >
+                  <Camera size={15} />
+                  Avatar URL
+                </label>
+
+                <input
+                  id="profile-avatar"
+                  type="url"
+                  name="avatar"
+                  value={formData.avatar}
+                  onChange={handleChange}
+                  placeholder="https://example.com/avatar.jpg"
+                  disabled={saving}
+                  className="campus-input w-full"
+                />
+
+                <p className="mt-2 text-xs text-campus-muted">
+                  Leave empty to use your initials.
+                </p>
+
+                {imageError && formData.avatar && (
+                  <p className="mt-1 text-xs text-campus-danger">
+                    Unable to preview this image.
+                  </p>
+                )}
+              </div>
+            )}
           </div>
 
-          {/* PROFILE IMAGE */}
-
-          <div>
-            <label className="flex items-center gap-2 text-sm font-medium mb-2">
-              <Image size={17} />
-              Profile Image URL
-            </label>
-
-            <input
-              type="url"
-              name="avatar"
-              value={formData.avatar}
-              onChange={handleChange}
-              disabled={!editing || saving}
-              placeholder="https://example.com/avatar.jpg"
-              className="w-full bg-campus-bg border border-campus-border rounded-xl px-4 py-3 text-sm outline-none focus:border-campus-primary disabled:opacity-70"
-            />
-          </div>
-
-          {/* MEMBER SINCE */}
-
-          {user.createdAt && (
-            <div className="flex items-center gap-2 text-sm text-campus-muted">
-              <CalendarDays size={17} />
-              Member since{" "}
-              {new Date(user.createdAt).toLocaleDateString("en-IN", {
-                month: "long",
-                year: "numeric",
-              })}
-            </div>
-          )}
-
-          {/* FORM ACTIONS */}
+          {/* EDIT ACTIONS */}
 
           {editing && (
-            <div className="flex justify-end gap-3 pt-5 border-t border-campus-border">
+            <div className="mt-6 flex flex-wrap justify-end gap-3 border-t border-campus-border pt-5">
               <button
                 type="button"
-                onClick={handleCancel}
                 disabled={saving}
-                className="flex items-center gap-2 border border-campus-border hover:bg-campus-bg px-4 py-3 rounded-xl text-sm font-semibold"
+                onClick={handleCancel}
+                className="campus-button-secondary"
               >
-                <X size={17} />
+                <X size={16} />
                 Cancel
               </button>
 
               <button
                 type="submit"
                 disabled={saving}
-                className="flex items-center gap-2 bg-campus-primary hover:bg-campus-hover text-white px-5 py-3 rounded-xl text-sm font-semibold disabled:opacity-50"
+                className="campus-button-primary disabled:opacity-50"
               >
-                <Save size={17} />
-
-                {saving ? "Saving..." : "Save Changes"}
+                {saving ? (
+                  <>
+                    <LoaderCircle size={16} className="animate-spin" />
+                    Saving...
+                  </>
+                ) : (
+                  <>
+                    <Check size={16} />
+                    Save changes
+                  </>
+                )}
               </button>
             </div>
           )}
         </form>
       </section>
+
+      {/* ACCOUNT SECURITY */}
+
+      <Link
+        to="/settings"
+        className="campus-panel mt-4 flex items-center gap-4 p-4 transition-colors hover:bg-campus-surface sm:p-5"
+      >
+        <div className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-campus-secondary text-campus-primary">
+          <ShieldCheck size={22} />
+        </div>
+
+        <div className="min-w-0 flex-1">
+          <h3 className="text-sm font-semibold">Account security</h3>
+
+          <p className="mt-1 text-xs text-campus-muted">
+            Manage your password and account preferences.
+          </p>
+        </div>
+
+        <ChevronRight size={19} className="shrink-0 text-campus-muted" />
+      </Link>
     </div>
   );
 };

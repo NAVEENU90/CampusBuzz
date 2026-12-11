@@ -1,46 +1,92 @@
 import { useState, useEffect, useRef } from "react";
 import { Link, useNavigate, useLocation } from "react-router-dom";
+import { ArrowFatUp, ArrowFatDown } from "@phosphor-icons/react";
 import {
   ArrowUp,
   ArrowDown,
   MessageCircle,
   Share2,
-  Ellipsis,
-  MessagesSquare,
+  MoreHorizontal,
   Link2,
   Trash2,
-  X,
   LoaderCircle,
+  X,
+  AlertTriangle,
 } from "lucide-react";
 
 import toast from "react-hot-toast";
 
 import { useAuth } from "../../context/AuthContext";
+
 import { votePost, deletePost } from "../../services/postService";
 
-const PostCard = ({ post }) => {
+import CommunityIcon from "../common/CommunityIcon";
+
+// FORMAT POST TIME
+
+const formatTime = (date) => {
+  const seconds = Math.max(0, Math.floor((Date.now() - new Date(date)) / 1000));
+
+  if (!Number.isFinite(seconds)) return "";
+
+  if (seconds < 60) return "Just now";
+
+  const minutes = Math.floor(seconds / 60);
+
+  if (minutes < 60) return `${minutes} min ago`;
+
+  const hours = Math.floor(minutes / 60);
+
+  if (hours < 24) return `${hours} hr ago`;
+
+  const days = Math.floor(hours / 24);
+
+  if (days < 30) return `${days}d ago`;
+
+  const months = Math.floor(days / 30);
+
+  if (months < 12) return `${months}mo ago`;
+
+  return `${Math.floor(months / 12)}y ago`;
+};
+
+const PostCard = ({ post, compact = false }) => {
   const { user } = useAuth();
 
   const navigate = useNavigate();
   const location = useLocation();
+
   const menuRef = useRef(null);
+
+  // VOTING STATE
 
   const [userVote, setUserVote] = useState(0);
   const [voteCount, setVoteCount] = useState(0);
   const [voting, setVoting] = useState(false);
 
+  // MENU AND DELETE STATE
+
   const [showMenu, setShowMenu] = useState(false);
   const [showDeleteModal, setShowDeleteModal] = useState(false);
+
   const [deleting, setDeleting] = useState(false);
   const [deleted, setDeleted] = useState(false);
 
-  // CHECK POST OWNERSHIP
+  const [imageError, setImageError] = useState(false);
 
-  const isOwner = !!user?._id && String(user._id) === String(post.author?._id);
+  // POST INFORMATION
+
+  const postUrl = `/posts/${post._id}`;
+
+  const communityName =
+    post.community?.slug || post.community?.name || "community";
+
+  const isOwner =
+    !!user?._id && String(user._id) === String(post.author?._id || post.author);
 
   const canDelete = isOwner || user?.role === "admin";
 
-  // INITIALIZE VOTING STATE
+  // INITIALIZE VOTES
 
   useEffect(() => {
     const upvotes = post.upvotes || [];
@@ -48,20 +94,26 @@ const PostCard = ({ post }) => {
 
     setVoteCount(upvotes.length - downvotes.length);
 
-    if (upvotes.includes(user?._id)) {
-      setUserVote(1);
-    } else if (downvotes.includes(user?._id)) {
-      setUserVote(-1);
-    } else {
-      setUserVote(0);
-    }
+    const hasUpvoted = upvotes.some(
+      (id) => String(id._id || id) === String(user?._id),
+    );
+
+    const hasDownvoted = downvotes.some(
+      (id) => String(id._id || id) === String(user?._id),
+    );
+
+    setUserVote(hasUpvoted ? 1 : hasDownvoted ? -1 : 0);
   }, [post, user?._id]);
+
+  useEffect(() => {
+    setImageError(false);
+  }, [post.image]);
 
   // CLOSE MENU WHEN CLICKING OUTSIDE
 
   useEffect(() => {
-    const handleOutsideClick = (e) => {
-      if (menuRef.current && !menuRef.current.contains(e.target)) {
+    const handleOutsideClick = (event) => {
+      if (menuRef.current && !menuRef.current.contains(event.target)) {
         setShowMenu(false);
       }
     };
@@ -73,65 +125,59 @@ const PostCard = ({ post }) => {
     };
   }, []);
 
+  // CLOSE MENU OR MODAL WITH ESCAPE
+
+  useEffect(() => {
+    const handleEscape = (event) => {
+      if (event.key === "Escape") {
+        setShowMenu(false);
+
+        if (!deleting) {
+          setShowDeleteModal(false);
+        }
+      }
+    };
+
+    document.addEventListener("keydown", handleEscape);
+
+    return () => {
+      document.removeEventListener("keydown", handleEscape);
+    };
+  }, [deleting]);
+
   // HANDLE VOTING
 
   const handleVote = async (value) => {
     if (voting) return;
 
+    const nextVote = userVote === value ? 0 : value;
+
     try {
       setVoting(true);
 
-      const newVote = userVote === value ? 0 : value;
-
-      const data = await votePost(post._id, newVote);
+      const data = await votePost(post._id, nextVote);
 
       setUserVote(data.userVote);
       setVoteCount(data.score);
     } catch (error) {
-      toast.error(error.response?.data?.message || "Failed to update vote");
+      toast.error(error.response?.data?.message || "Unable to update vote");
     } finally {
       setVoting(false);
     }
   };
 
-  // FORMAT TIMESTAMP
-
-  const formatTime = (date) => {
-    const seconds = Math.max(
-      0,
-      Math.floor((Date.now() - new Date(date).getTime()) / 1000),
-    );
-
-    if (seconds < 60) return "Just now";
-
-    const minutes = Math.floor(seconds / 60);
-
-    if (minutes < 60) return `${minutes}m ago`;
-
-    const hours = Math.floor(minutes / 60);
-
-    if (hours < 24) return `${hours}h ago`;
-
-    const days = Math.floor(hours / 24);
-
-    if (days < 7) return `${days}d ago`;
-
-    return new Date(date).toLocaleDateString();
-  };
-
-  // COPY POST LINK
+  // SHARE POST
 
   const handleShare = async () => {
     try {
-      const postUrl = `${window.location.origin}/posts/${post._id}`;
+      const url = `${window.location.origin}${postUrl}`;
 
-      await navigator.clipboard.writeText(postUrl);
+      await navigator.clipboard.writeText(url);
 
-      toast.success("Post link copied!");
-    } catch (error) {
-      toast.error("Unable to copy post link");
-    } finally {
+      toast.success("Post link copied");
       setShowMenu(false);
+    } catch {
+      toast.error("Unable to copy post link");
     }
   };
 
@@ -145,146 +191,183 @@ const PostCard = ({ post }) => {
 
       await deletePost(post._id);
 
-      toast.success("Post deleted successfully");
+      toast.success("Post deleted");
 
       setShowDeleteModal(false);
-      setShowMenu(false);
       setDeleted(true);
 
       if (
-        location.pathname === `/posts/${post._id}` ||
+        location.pathname === postUrl ||
         location.pathname === `/post/${post._id}`
       ) {
         navigate("/", { replace: true });
       }
     } catch (error) {
-      toast.error(error.response?.data?.message || "Failed to delete post");
+      toast.error(error.response?.data?.message || "Unable to delete post");
     } finally {
       setDeleting(false);
     }
   };
 
-  // REMOVE DELETED POST FROM DISPLAY
-
   if (deleted) return null;
 
   return (
     <>
-      <article className="bg-campus-card border border-campus-border rounded-2xl p-4 sm:p-5 hover:border-campus-primary/20 transition-colors">
+      <article
+        className={`
+          min-w-0 rounded-xl px-3
+          transition-colors hover:bg-campus-card
+          sm:px-4
+          ${compact ? "py-3" : "py-5"}
+        `}
+      >
         {/* POST HEADER */}
 
-        <div className="flex items-center gap-3">
-          {/* COMMUNITY ICON */}
+        <div className="mb-3 flex items-center gap-2.5">
+          <CommunityIcon community={post.community} size="sm" />
 
-          <Link
-            to={`/communities/${post.community?._id}`}
-            className="w-11 h-11 shrink-0 rounded-xl bg-campus-primary/10 text-campus-primary flex items-center justify-center"
-          >
-            {post.community?.icon ? (
-              <span className="text-xl">{post.community.icon}</span>
-            ) : (
-              <MessagesSquare size={22} />
+          <div className="min-w-0 flex-1">
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+              {post.community?._id ? (
+                <Link
+                  to={`/communities/${post.community._id}`}
+                  className="max-w-full truncate text-xs font-semibold hover:text-campus-primary"
+                >
+                  c/{communityName}
+                </Link>
+              ) : (
+                <span className="text-xs font-semibold">c/{communityName}</span>
+              )}
+
+              <span className="text-xs text-campus-muted">·</span>
+
+              <span className="text-xs text-campus-muted">
+                {formatTime(post.createdAt)}
+              </span>
+            </div>
+
+            {!compact && (
+              <p className="mt-0.5 truncate text-xs text-campus-muted">
+                u/{post.author?.username || "unknown"}
+              </p>
             )}
-          </Link>
-
-          {/* COMMUNITY AND AUTHOR */}
-
-          <div className="flex-1 min-w-0">
-            <Link
-              to={`/communities/${post.community?._id}`}
-              className="text-sm font-bold hover:text-campus-primary"
-            >
-              c/{post.community?.name || "Community"}
-            </Link>
-
-            <p className="text-xs text-campus-muted mt-1">
-              Posted by @{post.author?.username || "unknown"}
-              {" · "}
-              {formatTime(post.createdAt)}
-            </p>
           </div>
 
-          {/* MORE OPTIONS */}
+          {/* OPTIONS MENU */}
 
-          <div className="relative" ref={menuRef}>
+          <div ref={menuRef} className="relative shrink-0">
             <button
               type="button"
-              aria-label="More post options"
+              aria-label="Post options"
               aria-expanded={showMenu}
-              onClick={() => setShowMenu(!showMenu)}
-              className="p-2 rounded-lg hover:bg-campus-bg text-campus-muted"
+              onClick={() => setShowMenu((prev) => !prev)}
+              className="campus-icon-button"
             >
-              <Ellipsis size={22} />
+              <MoreHorizontal size={20} />
             </button>
 
-            {/* DROPDOWN */}
-
             {showMenu && (
-              <div className="absolute right-0 top-full mt-2 w-48 bg-campus-card border border-campus-border rounded-xl shadow-xl z-30 p-1.5">
+              <div className="absolute right-0 top-full z-20 mt-1 w-44 rounded-xl border border-campus-border bg-campus-card p-1 shadow-lg">
                 <button
                   type="button"
                   onClick={handleShare}
-                  className="w-full flex items-center gap-3 px-3 py-3 text-sm rounded-lg hover:bg-campus-bg text-left"
+                  className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left text-sm hover:bg-campus-surface"
                 >
-                  <Link2 size={17} />
+                  <Link2 size={16} />
                   Copy post link
                 </button>
 
                 {canDelete && (
-                  <>
-                    <div className="border-t border-campus-border my-1" />
-
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setShowMenu(false);
-                        setShowDeleteModal(true);
-                      }}
-                      className="w-full flex items-center gap-3 px-3 py-3 text-sm text-red-400 hover:bg-red-500/10 rounded-lg text-left"
-                    >
-                      <Trash2 size={17} />
-                      Delete post
-                    </button>
-                  </>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowMenu(false);
+                      setShowDeleteModal(true);
+                    }}
+                    className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left text-sm text-campus-danger hover:bg-campus-surface"
+                  >
+                    <Trash2 size={16} />
+                    Delete post
+                  </button>
                 )}
               </div>
             )}
           </div>
         </div>
 
+        {/* POST TITLE */}
+
+        <Link to={postUrl} className="block">
+          <h2
+            className={`
+              wrap-break-word font-semibold
+              leading-snug tracking-tight
+              hover:text-campus-primary
+              ${compact ? "text-base" : "text-lg"}
+            `}
+          >
+            {post.title}
+          </h2>
+        </Link>
+
         {/* POST CONTENT */}
 
-        <div className="mt-5">
-          <Link to={`/posts/${post._id}`}>
-            <h2 className="text-lg sm:text-xl font-bold leading-snug hover:text-campus-primary transition-colors wrap-break-word">
-              {post.title}
-            </h2>
-          </Link>
+        {!compact && (
+          <>
+            <p
+              className={`
+                mt-2 whitespace-pre-wrap wrap-break-word
+                text-sm leading-relaxed text-campus-muted
+                ${
+                  location.pathname === postUrl ||
+                  location.pathname === `/post/${post._id}`
+                    ? ""
+                    : "line-clamp-4"
+                }
+              `}
+            >
+              {post.content}
+            </p>
 
-          <p className="text-sm text-campus-text/80 leading-relaxed mt-3 whitespace-pre-wrap wrap-break-word">
-            {post.content}
-          </p>
-        </div>
+            {/* POST IMAGE */}
 
-        {/* OPTIONAL POST IMAGE */}
-
-        {post.image && (
-          <Link to={`/posts/${post._id}`} className="block mt-4">
-            <img
-              src={post.image}
-              alt={post.title}
-              loading="lazy"
-              className="w-full max-h-96 object-cover rounded-xl border border-campus-border"
-            />
-          </Link>
+            {post.image && !imageError && (
+              <Link
+                to={postUrl}
+                className="mt-3 block overflow-hidden rounded-xl border border-campus-border bg-campus-secondary"
+              >
+                <img
+                  src={post.image}
+                  alt="Post attachment"
+                  loading="lazy"
+                  decoding="async"
+                  onError={() => setImageError(true)}
+                  className="max-h-[480px] w-full object-contain"
+                />
+              </Link>
+            )}
+          </>
         )}
 
         {/* POST ACTIONS */}
 
-        <div className="flex flex-wrap items-center gap-2 sm:gap-3 mt-5">
-          {/* VOTING */}
+        <div className="mt-3 flex flex-wrap items-center gap-2">
+          {/* VOTE BUTTONS */}
 
-          <div className="flex items-center gap-1 bg-campus-bg rounded-full px-1 py-1">
+          {/* VOTE BUTTONS */}
+
+          <div
+            className={`flex items-center gap-1 rounded-full
+    transition-colors duration-200
+    ${
+      userVote === 1
+        ? "bg-green-100 dark:bg-green-950/60"
+        : userVote === -1
+          ? "bg-red-100 dark:bg-red-950/60"
+          : "bg-campus-surface"
+    }
+  `}
+          >
             {/* UPVOTE */}
 
             <button
@@ -293,25 +376,40 @@ const PostCard = ({ post }) => {
               aria-pressed={userVote === 1}
               disabled={voting}
               onClick={() => handleVote(1)}
-              className={`p-2 rounded-full transition-colors disabled:opacity-50 ${
-                userVote === 1
-                  ? "bg-campus-primary/10 text-campus-primary"
-                  : "text-campus-muted hover:text-campus-primary hover:bg-campus-primary/5"
-              }`}
+              className={`flex size-9 items-center justify-center
+      rounded-full transition-all duration-200
+      active:scale-90
+      hover:bg-green-200/60
+      dark:hover:bg-green-900/60
+      hover:text-green-600
+      dark:hover:text-green-400
+      ${
+        userVote === 1
+          ? "text-green-600 dark:text-green-400"
+          : "text-campus-muted"
+      }
+    `}
             >
-              <ArrowUp size={19} />
+              <ArrowFatUp
+                size={22}
+                weight={userVote === 1 ? "fill" : "regular"}
+              />
             </button>
 
             {/* VOTE COUNT */}
 
             <span
-              className={`min-w-6 text-center text-sm font-bold ${
-                userVote === 1
-                  ? "text-campus-primary"
-                  : userVote === -1
-                    ? "text-red-400"
-                    : "text-campus-text"
-              }`}
+              className={`min-w-5 text-center text-sm
+      font-semibold tabular-nums
+      transition-colors duration-200
+      ${
+        userVote === 1
+          ? "text-green-600 dark:text-green-400"
+          : userVote === -1
+            ? "text-red-600 dark:text-red-400"
+            : "text-campus-text"
+      }
+    `}
             >
               {voteCount}
             </span>
@@ -324,40 +422,47 @@ const PostCard = ({ post }) => {
               aria-pressed={userVote === -1}
               disabled={voting}
               onClick={() => handleVote(-1)}
-              className={`p-2 rounded-full transition-colors disabled:opacity-50 ${
-                userVote === -1
-                  ? "bg-red-500/10 text-red-400"
-                  : "text-campus-muted hover:text-red-400 hover:bg-red-500/5"
-              }`}
+              className={`flex size-9 items-center justify-center
+      rounded-full transition-all duration-200
+      active:scale-90
+      hover:bg-red-200/60
+      dark:hover:bg-red-900/60
+      hover:text-red-600
+      dark:hover:text-red-400
+      ${
+        userVote === -1 ? "text-red-600 dark:text-red-400" : "text-campus-muted"
+      }
+    `}
             >
-              <ArrowDown size={19} />
+              <ArrowFatDown
+                size={22}
+                weight={userVote === -1 ? "fill" : "regular"}
+              />
             </button>
           </div>
 
-          {/* COMMENTS */}
+          {/* COMMENTS BUTTON */}
 
           <Link
-            to={`/posts/${post._id}`}
-            className="flex items-center gap-2 bg-campus-bg hover:bg-campus-primary/5 hover:text-campus-primary px-4 py-2.5 rounded-full text-sm font-medium transition-colors"
+            to={postUrl}
+            className="inline-flex h-9 items-center gap-2 rounded-full bg-campus-surface px-3 text-xs font-semibold transition-colors hover:bg-campus-border"
           >
-            <MessageCircle size={18} />
+            <MessageCircle size={17} />
 
-            {typeof post.commentCount === "number" && (
-              <span>{post.commentCount}</span>
-            )}
-
-            <span>Comments</span>
+            {typeof post.commentCount === "number"
+              ? post.commentCount
+              : "Comments"}
           </Link>
 
-          {/* SHARE */}
+          {/* SHARE BUTTON */}
 
           <button
             type="button"
             onClick={handleShare}
-            className="flex items-center gap-2 bg-campus-bg hover:bg-campus-primary/5 hover:text-campus-primary px-4 py-2.5 rounded-full text-sm font-medium transition-colors"
+            className="inline-flex h-9 items-center gap-2 rounded-full bg-campus-surface px-3 text-xs font-semibold transition-colors hover:bg-campus-border"
           >
-            <Share2 size={17} />
-            <span>Share</span>
+            <Share2 size={16} />
+            Share
           </button>
         </div>
       </article>
@@ -365,47 +470,53 @@ const PostCard = ({ post }) => {
       {/* DELETE CONFIRMATION MODAL */}
 
       {showDeleteModal && (
-        <div className="fixed inset-0 z-100 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
+        <div
+          className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 p-4"
+          onClick={() => {
+            if (!deleting) setShowDeleteModal(false);
+          }}
+        >
           <div
             role="dialog"
             aria-modal="true"
             aria-labelledby={`delete-title-${post._id}`}
-            className="w-full max-w-md bg-campus-card border border-campus-border rounded-2xl p-6 shadow-2xl"
+            onClick={(event) => event.stopPropagation()}
+            className="w-full max-w-md rounded-2xl border border-campus-border bg-campus-card p-6 shadow-xl"
           >
-            <div className="flex items-center justify-between">
-              <div className="w-12 h-12 rounded-xl bg-red-500/10 text-red-400 flex items-center justify-center">
-                <Trash2 size={24} />
+            <div className="mb-4 flex items-center justify-between">
+              <div className="flex size-11 items-center justify-center rounded-full bg-campus-danger/10 text-campus-danger">
+                <AlertTriangle size={23} />
               </div>
 
               <button
                 type="button"
-                aria-label="Close confirmation"
+                aria-label="Close dialog"
                 disabled={deleting}
                 onClick={() => setShowDeleteModal(false)}
-                className="text-campus-muted hover:text-campus-text"
+                className="campus-icon-button"
               >
-                <X size={22} />
+                <X size={20} />
               </button>
             </div>
 
             <h2
               id={`delete-title-${post._id}`}
-              className="text-xl font-bold mt-5"
+              className="text-lg font-semibold"
             >
-              Delete post?
+              Delete this post?
             </h2>
 
-            <p className="text-sm text-campus-muted leading-relaxed mt-2">
-              Are you sure you want to delete this post? All associated comments
-              will also be deleted. This action cannot be undone.
+            <p className="mt-2 text-sm leading-relaxed text-campus-muted">
+              This post and all its comments will be permanently deleted. This
+              action cannot be undone.
             </p>
 
-            <div className="flex items-center gap-3 mt-6">
+            <div className="mt-6 flex justify-end gap-3">
               <button
                 type="button"
                 disabled={deleting}
                 onClick={() => setShowDeleteModal(false)}
-                className="flex-1 py-3 rounded-xl border border-campus-border text-sm font-semibold hover:bg-campus-bg"
+                className="campus-button-secondary"
               >
                 Cancel
               </button>
@@ -414,15 +525,15 @@ const PostCard = ({ post }) => {
                 type="button"
                 disabled={deleting}
                 onClick={handleDelete}
-                className="flex-1 flex items-center justify-center gap-2 py-3 rounded-xl bg-red-600 hover:bg-red-700 text-white text-sm font-semibold disabled:opacity-60"
+                className="inline-flex items-center justify-center gap-2 rounded-lg bg-campus-danger px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-50"
               >
                 {deleting ? (
                   <>
-                    <LoaderCircle size={18} className="animate-spin" />
+                    <LoaderCircle size={16} className="animate-spin" />
                     Deleting...
                   </>
                 ) : (
-                  "Delete Post"
+                  "Delete post"
                 )}
               </button>
             </div>

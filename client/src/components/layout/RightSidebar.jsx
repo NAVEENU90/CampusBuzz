@@ -1,42 +1,47 @@
 import { useState, useEffect } from "react";
 import { Link, useLocation } from "react-router-dom";
-import {
-  Flame,
-  TrendingUp,
-  MessagesSquare,
-  GraduationCap,
-  ChevronRight,
-  ArrowRight,
-  ArrowUp,
-  Plus,
-  LoaderCircle,
-} from "lucide-react";
+
+import { ArrowUp, ArrowRight, RefreshCw } from "lucide-react";
 
 import { getCommunities } from "../../services/communityService";
 import { getPosts } from "../../services/postService";
 
+import CommunityIcon from "../common/CommunityIcon";
+
+import { SidebarSkeleton, TrendingSkeleton } from "../common/Skeleton";
+
 const RightSidebar = () => {
   const location = useLocation();
 
+  // COMMUNITY STATE
+
   const [communities, setCommunities] = useState([]);
-  const [trendingPosts, setTrendingPosts] = useState([]);
+  const [communitiesLoading, setCommunitiesLoading] = useState(true);
+  const [communitiesError, setCommunitiesError] = useState(false);
 
-  const [loadingCommunities, setLoadingCommunities] = useState(true);
+  // POSTS STATE
 
-  const [loadingPosts, setLoadingPosts] = useState(true);
+  const [posts, setPosts] = useState([]);
+  const [postsLoading, setPostsLoading] = useState(true);
+  const [postsError, setPostsError] = useState(false);
 
-  const [communityError, setCommunityError] = useState(false);
-  const [postError, setPostError] = useState(false);
+  // RETRY STATE
+
+  const [communityRetry, setCommunityRetry] = useState(0);
+  const [postRetry, setPostRetry] = useState(0);
 
   // FETCH POPULAR COMMUNITIES
 
   useEffect(() => {
     let cancelled = false;
+    let requestId = 0;
 
     const fetchCommunities = async () => {
+      const currentRequest = ++requestId;
+
       try {
-        setLoadingCommunities(true);
-        setCommunityError(false);
+        setCommunitiesLoading(true);
+        setCommunitiesError(false);
 
         const data = await getCommunities();
 
@@ -44,18 +49,16 @@ const RightSidebar = () => {
           .sort((a, b) => (b.members?.length || 0) - (a.members?.length || 0))
           .slice(0, 5);
 
-        if (!cancelled) {
+        if (!cancelled && currentRequest === requestId) {
           setCommunities(popular);
         }
-      } catch (error) {
-        console.error(error);
-
-        if (!cancelled) {
-          setCommunityError(true);
+      } catch {
+        if (!cancelled && currentRequest === requestId) {
+          setCommunitiesError(true);
         }
       } finally {
-        if (!cancelled) {
-          setLoadingCommunities(false);
+        if (!cancelled && currentRequest === requestId) {
+          setCommunitiesLoading(false);
         }
       }
     };
@@ -69,49 +72,50 @@ const RightSidebar = () => {
 
       window.removeEventListener("communities:updated", fetchCommunities);
     };
-  }, [location.pathname]);
+  }, [location.pathname, communityRetry]);
 
-  // FETCH TRENDING POSTS
+  // FETCH TOP DISCUSSIONS
 
   useEffect(() => {
     let cancelled = false;
+    let requestId = 0;
 
-    const fetchTrendingPosts = async () => {
+    const fetchPosts = async () => {
+      const currentRequest = ++requestId;
+
       try {
-        setLoadingPosts(true);
-        setPostError(false);
+        setPostsLoading(true);
+        setPostsError(false);
 
         const data = await getPosts({
           sort: "top",
           page: 1,
         });
 
-        if (!cancelled) {
-          setTrendingPosts(data.posts.slice(0, 3));
+        if (!cancelled && currentRequest === requestId) {
+          setPosts((data.posts || []).slice(0, 3));
         }
-      } catch (error) {
-        console.error(error);
-
-        if (!cancelled) {
-          setPostError(true);
+      } catch {
+        if (!cancelled && currentRequest === requestId) {
+          setPostsError(true);
         }
       } finally {
-        if (!cancelled) {
-          setLoadingPosts(false);
+        if (!cancelled && currentRequest === requestId) {
+          setPostsLoading(false);
         }
       }
     };
 
-    fetchTrendingPosts();
+    fetchPosts();
 
-    window.addEventListener("posts:updated", fetchTrendingPosts);
+    window.addEventListener("posts:updated", fetchPosts);
 
     return () => {
       cancelled = true;
 
-      window.removeEventListener("posts:updated", fetchTrendingPosts);
+      window.removeEventListener("posts:updated", fetchPosts);
     };
-  }, [location.pathname]);
+  }, [location.pathname, postRetry]);
 
   // CALCULATE POST SCORE
 
@@ -120,186 +124,155 @@ const RightSidebar = () => {
   };
 
   return (
-    <aside className="hidden xl:flex w-80 shrink-0 flex-col gap-5">
+    <aside className="flex w-full min-w-0 flex-col gap-4">
       {/* POPULAR COMMUNITIES */}
 
-      <section className="bg-campus-card border border-campus-border rounded-2xl p-5">
-        <div className="flex items-center gap-2 mb-5">
-          <Flame size={21} className="text-campus-primary" />
+      <section className="campus-panel overflow-hidden p-4">
+        <h2 className="mb-4 text-xs font-semibold uppercase tracking-wider text-campus-muted">
+          Popular communities
+        </h2>
 
-          <h2 className="font-bold text-base">Popular Communities</h2>
-        </div>
+        {communitiesLoading ? (
+          /* SKELETON LOADER */
 
-        {loadingCommunities ? (
-          <div className="flex justify-center py-6">
-            <LoaderCircle
-              size={24}
-              className="animate-spin text-campus-primary"
-            />
+          <div role="status" aria-label="Loading popular communities">
+            <SidebarSkeleton count={5} />
           </div>
-        ) : communityError ? (
-          <p className="text-xs text-red-400 py-4">
-            Unable to load communities.
+        ) : communitiesError ? (
+          /* ERROR STATE */
+
+          <div className="py-4 text-center">
+            <p className="text-sm text-campus-muted">
+              Unable to load communities.
+            </p>
+
+            <button
+              type="button"
+              onClick={() => setCommunityRetry((prev) => prev + 1)}
+              className="mt-3 inline-flex items-center gap-2 text-sm font-medium text-campus-primary"
+            >
+              <RefreshCw size={14} />
+              Try again
+            </button>
+          </div>
+        ) : communities.length === 0 ? (
+          /* EMPTY STATE */
+
+          <p className="py-4 text-sm text-campus-muted">
+            No communities available yet.
           </p>
-        ) : communities.length > 0 ? (
-          <div className="space-y-2">
+        ) : (
+          /* COMMUNITY LIST */
+
+          <div className="space-y-1">
             {communities.map((community) => (
               <Link
                 key={community._id}
                 to={`/communities/${community._id}`}
-                className="group flex items-center gap-3 p-2 rounded-xl hover:bg-campus-bg transition-colors"
+                className="flex min-w-0 items-center gap-3 rounded-lg px-2 py-2.5 hover:bg-campus-surface"
               >
-                {/* COMMUNITY ICON */}
+                <CommunityIcon community={community} size="md" />
 
-                <div className="w-11 h-11 shrink-0 rounded-xl flex items-center justify-center bg-campus-primary/10 text-campus-primary">
-                  {community.icon ? (
-                    <span className="text-2xl">{community.icon}</span>
-                  ) : (
-                    <MessagesSquare size={21} />
-                  )}
-                </div>
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-sm font-medium text-campus-text">
+                    c/{community.slug || community.name}
+                  </p>
 
-                {/* COMMUNITY DETAILS */}
-
-                <div className="flex-1 min-w-0">
-                  <h3 className="text-sm font-semibold truncate">
-                    c/{community.name}
-                  </h3>
-
-                  <p className="text-xs text-campus-muted mt-1">
-                    {(community.members?.length || 0).toLocaleString()} members
+                  <p className="text-xs text-campus-muted">
+                    {community.members?.length || 0} members
                   </p>
                 </div>
-
-                <ChevronRight
-                  size={16}
-                  className="text-campus-muted group-hover:text-campus-primary transition-colors"
-                />
               </Link>
             ))}
           </div>
-        ) : (
-          <p className="text-sm text-campus-muted py-4">
-            No communities available yet.
-          </p>
         )}
 
         <Link
           to="/communities"
-          className="flex items-center justify-center gap-2 border-t border-campus-border mt-4 pt-4 text-sm font-semibold text-campus-primary hover:underline"
+          className="mt-3 inline-flex items-center gap-2 px-2 py-1.5 text-sm font-medium text-campus-primary hover:underline"
         >
-          Explore all communities
+          Explore communities
           <ArrowRight size={15} />
         </Link>
       </section>
 
-      {/* TRENDING DISCUSSIONS */}
+      {/* TOP DISCUSSIONS */}
 
-      <section className="bg-campus-card border border-campus-border rounded-2xl p-5">
-        <div className="flex items-center gap-2 mb-5">
-          <TrendingUp size={21} className="text-campus-primary" />
+      <section className="campus-panel overflow-hidden p-4">
+        <h2 className="mb-4 text-xs font-semibold uppercase tracking-wider text-campus-muted">
+          Top discussions
+        </h2>
 
-          <h2 className="font-bold text-base">Trending Discussions</h2>
-        </div>
+        {postsLoading ? (
+          /* SKELETON LOADER */
 
-        {loadingPosts ? (
-          <div className="flex justify-center py-6">
-            <LoaderCircle
-              size={24}
-              className="animate-spin text-campus-primary"
-            />
+          <div role="status" aria-label="Loading top discussions">
+            <TrendingSkeleton count={3} />
           </div>
-        ) : postError ? (
-          <p className="text-xs text-red-400 py-4">
-            Unable to load trending posts.
+        ) : postsError ? (
+          /* ERROR STATE */
+
+          <div className="py-4 text-center">
+            <p className="text-sm text-campus-muted">
+              Unable to load discussions.
+            </p>
+
+            <button
+              type="button"
+              onClick={() => setPostRetry((prev) => prev + 1)}
+              className="mt-3 inline-flex items-center gap-2 text-sm font-medium text-campus-primary"
+            >
+              <RefreshCw size={14} />
+              Try again
+            </button>
+          </div>
+        ) : posts.length === 0 ? (
+          /* EMPTY STATE */
+
+          <p className="py-4 text-sm text-campus-muted">
+            No discussions available yet.
           </p>
-        ) : trendingPosts.length > 0 ? (
-          <div className="space-y-4">
-            {trendingPosts.map((post, index) => (
-              <Link
-                key={post._id}
-                to={`/posts/${post._id}`}
-                className="group flex items-start gap-3"
-              >
-                {/* RANK */}
+        ) : (
+          /* POST LIST */
 
-                <span className="text-xl font-bold text-campus-primary/60">
-                  {String(index + 1).padStart(2, "0")}
-                </span>
+          <div className="divide-y divide-campus-border">
+            {posts.map((post) => (
+              <div key={post._id} className="py-3 first:pt-0 last:pb-0">
+                <div className="mb-2 flex items-center gap-2">
+                  <CommunityIcon community={post.community} size="xs" />
 
-                {/* POST DETAILS */}
-
-                <div className="flex-1 min-w-0">
-                  <p className="text-xs text-campus-muted mb-1">
-                    c/{post.community?.name || "Community"}
-                  </p>
-
-                  <h3 className="text-sm font-semibold leading-relaxed group-hover:text-campus-primary transition-colors line-clamp-2">
-                    {post.title}
-                  </h3>
-
-                  <div className="flex items-center gap-1.5 mt-2 text-campus-muted text-xs">
-                    <ArrowUp size={14} />
-                    {getScore(post)} points
-                  </div>
+                  <span className="min-w-0 truncate text-xs text-campus-muted">
+                    c/
+                    {post.community?.slug ||
+                      post.community?.name ||
+                      "community"}
+                  </span>
                 </div>
-              </Link>
+
+                <Link
+                  to={`/posts/${post._id}`}
+                  className="line-clamp-2 wrap-break-word text-sm font-medium leading-relaxed text-campus-text hover:text-campus-primary"
+                >
+                  {post.title}
+                </Link>
+
+                <div className="mt-2 flex items-center gap-1 text-xs text-campus-muted">
+                  <ArrowUp size={13} />
+
+                  <span>{getScore(post)} points</span>
+                </div>
+              </div>
             ))}
           </div>
-        ) : (
-          <div className="py-4 text-center">
-            <MessagesSquare
-              size={28}
-              className="mx-auto text-campus-muted mb-3"
-            />
-
-            <p className="text-sm text-campus-muted">No discussions yet.</p>
-          </div>
         )}
-
-        <Link
-          to="/"
-          className="flex items-center justify-center gap-2 border-t border-campus-border mt-5 pt-4 text-sm font-semibold text-campus-primary hover:underline"
-        >
-          Explore discussions
-          <ArrowRight size={15} />
-        </Link>
       </section>
 
-      {/* COMMUNITY BANNER */}
+      {/* MINIMAL FOOTER */}
 
-      <section className="relative overflow-hidden bg-campus-secondary text-white rounded-2xl p-6">
-        <div className="absolute -top-12 -right-12 w-36 h-36 rounded-full bg-white/5" />
-
-        <div className="absolute -bottom-16 -left-10 w-40 h-40 rounded-full bg-white/5" />
-
-        <div className="relative">
-          <div className="w-12 h-12 bg-white/10 rounded-xl flex items-center justify-center mb-4">
-            <GraduationCap size={26} />
-          </div>
-
-          <h2 className="text-xl font-bold">Better together.</h2>
-
-          <p className="text-white/70 text-sm leading-relaxed mt-3">
-            A space for every student, every idea and every conversation.
-          </p>
-
-          <Link
-            to="/create-post"
-            className="flex items-center justify-center gap-2 w-full mt-5 py-3 rounded-xl bg-campus-primary hover:bg-campus-hover text-white text-sm font-semibold transition-colors"
-          >
-            <Plus size={18} />
-            Start a discussion
-          </Link>
-        </div>
-      </section>
-
-      {/* FOOTER */}
-
-      <footer className="px-2 text-xs text-campus-muted leading-relaxed">
-        <p>Built for students, by students.</p>
-
-        <p className="mt-2">© {new Date().getFullYear()} CampusBuzz</p>
+      <footer className="px-2 py-1">
+        <p className="text-[11px] text-campus-muted">
+          CampusBuzz © {new Date().getFullYear()}
+        </p>
       </footer>
     </aside>
   );
