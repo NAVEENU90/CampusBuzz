@@ -1,6 +1,19 @@
 import { useState, useEffect } from "react";
 import { useParams, Link } from "react-router-dom";
-import { ArrowLeft, Users, Plus, FileText, Inbox, Check } from "lucide-react";
+
+import {
+  ArrowLeft,
+  Plus,
+  Check,
+  Clock3,
+  TrendingUp,
+  LoaderCircle,
+  RefreshCw,
+  MessageSquare,
+  Users,
+  ChevronLeft,
+  ChevronRight,
+} from "lucide-react";
 
 import toast from "react-hot-toast";
 
@@ -11,69 +24,71 @@ import {
   toggleMembership,
 } from "../../services/communityService";
 
-import axiosInstance from "../../lib/axios";
+import { getPosts } from "../../services/postService";
+
+import CommunityIcon from "../../components/common/CommunityIcon";
 import PostCard from "../../components/posts/PostCard";
+
+import { Skeleton, PostSkeleton } from "../../components/common/Skeleton";
 
 const CommunityDetails = () => {
   const { id } = useParams();
   const { user } = useAuth();
 
+  // COMMUNITY STATE
+
   const [community, setCommunity] = useState(null);
-  const [posts, setPosts] = useState([]);
-  const [totalPosts, setTotalPosts] = useState(0);
-  const [loading, setLoading] = useState(true);
+  const [communityLoading, setCommunityLoading] = useState(true);
+  const [communityError, setCommunityError] = useState(false);
+
   const [joining, setJoining] = useState(false);
+
+  // POST STATE
+
+  const [posts, setPosts] = useState([]);
+  const [postsLoading, setPostsLoading] = useState(true);
   const [postsError, setPostsError] = useState(false);
 
-  // FETCH COMMUNITY AND POSTS
+  const [totalPosts, setTotalPosts] = useState(0);
+  const [totalPages, setTotalPages] = useState(1);
+
+  const [sort, setSort] = useState("new");
+  const [page, setPage] = useState(1);
+
+  const [communityRetry, setCommunityRetry] = useState(0);
+
+  const [postsRetry, setPostsRetry] = useState(0);
+
+  // RESET PAGINATION WHEN COMMUNITY CHANGES
+
+  useEffect(() => {
+    setPage(1);
+    setSort("new");
+  }, [id]);
+
+  // FETCH COMMUNITY
 
   useEffect(() => {
     let cancelled = false;
 
     const fetchCommunity = async () => {
       try {
-        setLoading(true);
+        setCommunityLoading(true);
+        setCommunityError(false);
         setCommunity(null);
-        setPosts([]);
-        setTotalPosts(0);
-        setPostsError(false);
 
         const data = await getCommunityById(id);
 
-        if (cancelled) return;
-
-        setCommunity(data);
-
-        try {
-          const response = await axiosInstance.get("/posts", {
-            params: {
-              community: id,
-              sort: "new",
-            },
-          });
-
-          if (cancelled) return;
-
-          setPosts(response.data.posts);
-          setTotalPosts(response.data.totalPosts);
-        } catch (error) {
-          if (cancelled) return;
-
-          setPostsError(true);
-
-          toast.error("Failed to load community posts");
+        if (!cancelled) {
+          setCommunity(data);
         }
-      } catch (error) {
-        if (cancelled) return;
-
-        setCommunity(null);
-
-        toast.error(
-          error.response?.data?.message || "Failed to load community",
-        );
+      } catch {
+        if (!cancelled) {
+          setCommunityError(true);
+        }
       } finally {
         if (!cancelled) {
-          setLoading(false);
+          setCommunityLoading(false);
         }
       }
     };
@@ -83,11 +98,60 @@ const CommunityDetails = () => {
     return () => {
       cancelled = true;
     };
-  }, [id]);
+  }, [id, communityRetry]);
+
+  // FETCH COMMUNITY POSTS
+
+  useEffect(() => {
+    let cancelled = false;
+
+    const fetchPosts = async () => {
+      try {
+        setPostsLoading(true);
+        setPostsError(false);
+
+        const data = await getPosts({
+          community: id,
+          sort,
+          page,
+        });
+
+        if (!cancelled) {
+          setPosts(data.posts || []);
+          setTotalPosts(data.totalPosts || 0);
+          setTotalPages(data.totalPages || 1);
+        }
+      } catch {
+        if (!cancelled) {
+          setPostsError(true);
+        }
+      } finally {
+        if (!cancelled) {
+          setPostsLoading(false);
+        }
+      }
+    };
+
+    fetchPosts();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [id, sort, page, postsRetry]);
+
+  // CHECK MEMBERSHIP
+
+  const isJoined =
+    !!user?._id &&
+    (community?.members || []).some(
+      (member) => String(member._id || member) === String(user._id),
+    );
 
   // JOIN OR LEAVE COMMUNITY
 
   const handleJoin = async () => {
+    if (joining || !community) return;
+
     try {
       setJoining(true);
 
@@ -102,198 +166,273 @@ const CommunityDetails = () => {
           : prev,
       );
 
-      toast.success(data.message);
+      toast.success(data.isMember ? "Community joined" : "Community left");
     } catch (error) {
-      toast.error(error.response?.data?.message || "Something went wrong");
+      toast.error(
+        error.response?.data?.message || "Unable to update membership",
+      );
     } finally {
       setJoining(false);
     }
   };
 
-  // CHECK MEMBERSHIP
+  // CHANGE SORT
 
-  const isJoined = community?.members.some((member) => member === user?._id);
+  const handleSort = (value) => {
+    setSort(value);
+    setPage(1);
+  };
 
-  // LOADING STATE
+  // CHANGE PAGE
 
-  if (loading) {
+  const handlePage = (value) => {
+    if (value < 1 || value > totalPages) return;
+
+    setPage(value);
+
+    window.scrollTo({
+      top: 0,
+      behavior: "instant",
+    });
+  };
+
+  // COMMUNITY HEADER LOADING
+
+  if (communityLoading) {
     return (
-      <div className="flex flex-col items-center justify-center py-20">
-        <div className="w-9 h-9 border-4 border-campus-border border-t-campus-primary rounded-full animate-spin" />
+      <div
+        role="status"
+        aria-label="Loading community"
+        className="w-full min-w-0"
+      >
+        <Skeleton className="mb-6 h-4 w-32" />
 
-        <p className="text-sm text-campus-muted mt-4">Loading community...</p>
+        <div className="mb-5 flex items-center gap-4">
+          <Skeleton className="size-20 shrink-0 rounded-full" />
+
+          <div className="min-w-0 flex-1 space-y-3">
+            <Skeleton className="h-6 w-3/4" />
+            <Skeleton className="h-3 w-1/2" />
+          </div>
+
+          <Skeleton className="h-9 w-20 shrink-0 rounded-full" />
+        </div>
+
+        <div className="mb-5 space-y-2">
+          <Skeleton className="h-3 w-full" />
+          <Skeleton className="h-3 w-3/4" />
+        </div>
+
+        <div className="border-t border-campus-border">
+          {Array.from({ length: 4 }).map((_, index) => (
+            <PostSkeleton key={index} />
+          ))}
+        </div>
       </div>
     );
   }
 
-  // COMMUNITY NOT FOUND
+  // COMMUNITY ERROR STATE
 
-  if (!community) {
+  if (communityError || !community) {
     return (
-      <div className="bg-campus-card border border-campus-border rounded-2xl p-12 text-center">
-        <Inbox size={44} className="mx-auto text-campus-primary" />
+      <div className="flex flex-col items-center py-20 text-center">
+        <Users size={40} strokeWidth={1.5} className="mb-4 text-campus-muted" />
 
-        <h1 className="text-xl font-bold mt-4">Community not found</h1>
+        <h2 className="text-lg font-semibold">Unable to load community</h2>
 
-        <Link
-          to="/communities"
-          className="inline-block mt-5 text-campus-primary font-semibold"
+        <p className="mt-2 text-sm text-campus-muted">
+          This community may be unavailable.
+        </p>
+
+        <button
+          type="button"
+          onClick={() => setCommunityRetry((prev) => prev + 1)}
+          className="campus-button-secondary mt-5"
         >
-          Explore Communities
+          <RefreshCw size={16} />
+          Try again
+        </button>
+
+        <Link to="/communities" className="mt-4 text-sm text-campus-primary">
+          Browse communities
         </Link>
       </div>
     );
   }
 
   return (
-    <div className="space-y-5">
-      {/* BACK BUTTON */}
+    <div className="w-full min-w-0 animate-fade-in">
+      {/* BACK LINK */}
 
       <Link
         to="/communities"
-        className="inline-flex items-center gap-2 text-sm text-campus-muted hover:text-campus-primary"
+        className="mb-5 inline-flex items-center gap-2 text-sm font-medium text-campus-muted hover:text-campus-text"
       >
-        <ArrowLeft size={18} />
-        All Communities
+        <ArrowLeft size={17} />
+        All communities
       </Link>
 
       {/* COMMUNITY HEADER */}
 
-      <section className="bg-campus-card border border-campus-border rounded-2xl overflow-hidden">
-        {/* BANNER */}
+      <section className="border-b border-campus-border pb-5">
+        <div className="flex items-center gap-3 sm:gap-4">
+          <CommunityIcon
+            community={community}
+            size="xl"
+            className="max-sm:size-14"
+          />
 
-        <div className="relative overflow-hidden bg-campus-secondary text-white p-6 sm:p-8">
-          <div className="absolute -top-16 -right-10 w-48 h-48 bg-white/5 rounded-full" />
-
-          <div className="relative">
-            <p className="text-xs uppercase tracking-widest text-white/60 mb-2">
-              CampusBuzz Community
-            </p>
-
-            <h1 className="text-2xl sm:text-3xl font-bold">
-              The {community.name} Community
+          <div className="min-w-0 flex-1">
+            <h1 className="wrap-break-word text-xl font-bold tracking-tight sm:text-2xl">
+              c/{community.slug || community.name}
             </h1>
 
-            <p className="text-sm text-white/70 mt-2">
-              Connect with students who share your interests.
-            </p>
-          </div>
-        </div>
+            <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-campus-muted sm:text-sm">
+              <span>{community.members?.length || 0} members</span>
 
-        {/* COMMUNITY INFORMATION */}
-
-        <div className="p-5 sm:p-6">
-          <div className="flex flex-wrap items-center gap-4">
-            {/* COMMUNITY ICON */}
-
-            <div className="w-16 h-16 shrink-0 rounded-2xl flex items-center justify-center bg-campus-primary/10 text-campus-primary">
-              {community.icon ? (
-                <span className="text-3xl">{community.icon}</span>
-              ) : (
-                <Users size={32} />
+              {!postsLoading && !postsError && (
+                <>
+                  <span>·</span>
+                  <span>{totalPosts} posts</span>
+                </>
               )}
             </div>
+          </div>
 
-            {/* COMMUNITY NAME */}
+          {/* MEMBERSHIP BUTTON */}
 
-            <div className="flex-1 min-w-0">
-              <h2 className="text-xl font-bold">c/{community.name}</h2>
-
-              <div className="flex items-center gap-2 text-sm text-campus-muted mt-1">
-                <Users size={16} />
-                {community.members.length.toLocaleString()} members
-              </div>
-            </div>
-
-            {/* JOIN BUTTON */}
-
-            <button
-              onClick={handleJoin}
-              disabled={joining}
-              className={`flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl text-sm font-semibold transition disabled:opacity-50 ${
+          <button
+            type="button"
+            disabled={joining}
+            onClick={handleJoin}
+            aria-label={isJoined ? "Leave community" : "Join community"}
+            className={`
+              inline-flex min-w-[80px] shrink-0
+              items-center justify-center gap-2
+              rounded-full px-4 py-2.5
+              text-sm font-semibold transition-colors
+              disabled:opacity-60
+              ${
                 isJoined
-                  ? "bg-campus-secondary border border-campus-border text-campus-text hover:border-campus-primary"
-                  : "bg-campus-primary text-white hover:bg-campus-hover"
-              }`}
-            >
-              {isJoined && !joining && <Check size={16} />}
-
-              {joining ? "Please wait..." : isJoined ? "Joined" : "Join"}
-            </button>
-          </div>
-
-          {/* DESCRIPTION */}
-
-          <p className="text-sm text-campus-muted leading-relaxed mt-5">
-            {community.description}
-          </p>
-
-          {/* COMMUNITY ACTIONS */}
-
-          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-campus-border mt-5 pt-5">
-            <div className="flex items-center gap-2 text-sm text-campus-muted">
-              <FileText size={18} />
-
-              {postsError
-                ? "Post count unavailable"
-                : `${totalPosts} ${totalPosts === 1 ? "Post" : "Posts"}`}
-            </div>
-
-            {isJoined ? (
-              <Link
-                to="/create-post"
-                state={{
-                  community: community.name,
-                  communityId: community._id,
-                }}
-                className="flex items-center gap-2 bg-campus-primary hover:bg-campus-hover text-white px-4 py-3 rounded-xl text-sm font-semibold"
-              >
-                <Plus size={18} />
-                Create Post
-              </Link>
+                  ? "border border-campus-border bg-campus-surface text-campus-text hover:bg-campus-border"
+                  : "bg-campus-primary text-campus-on-primary hover:bg-campus-hover"
+              }
+            `}
+          >
+            {joining ? (
+              <LoaderCircle size={17} className="animate-spin" />
+            ) : isJoined ? (
+              <>
+                <Check size={16} />
+                Joined
+              </>
             ) : (
-              <button
-                onClick={() =>
-                  toast.error("Join this community to create a post")
-                }
-                className="flex items-center gap-2 bg-campus-secondary border border-campus-border text-campus-muted px-4 py-3 rounded-xl text-sm font-semibold"
-              >
-                <Plus size={18} />
-                Create Post
-              </button>
+              "Join"
             )}
-          </div>
+          </button>
         </div>
+
+        {/* COMMUNITY DESCRIPTION */}
+
+        <p className="mt-4 whitespace-pre-wrap wrap-break-word text-sm leading-relaxed text-campus-muted">
+          {community.description}
+        </p>
       </section>
 
-      {/* COMMUNITY POSTS */}
+      {/* DISCUSSION TOOLBAR */}
 
-      <div className="flex items-center justify-between">
-        <h2 className="text-lg font-bold">Community Posts</h2>
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-campus-border py-3">
+        {/* SORT OPTIONS */}
 
-        <span className="text-xs text-campus-muted">Latest first</span>
+        <div className="flex items-center gap-1">
+          <button
+            type="button"
+            aria-pressed={sort === "new"}
+            onClick={() => handleSort("new")}
+            className={`inline-flex items-center gap-2 rounded-full px-3 py-2 text-sm font-medium ${
+              sort === "new"
+                ? "bg-campus-surface text-campus-primary"
+                : "text-campus-muted hover:bg-campus-surface"
+            }`}
+          >
+            <Clock3 size={16} />
+            Latest
+          </button>
+
+          <button
+            type="button"
+            aria-pressed={sort === "top"}
+            onClick={() => handleSort("top")}
+            className={`inline-flex items-center gap-2 rounded-full px-3 py-2 text-sm font-medium ${
+              sort === "top"
+                ? "bg-campus-surface text-campus-primary"
+                : "text-campus-muted hover:bg-campus-surface"
+            }`}
+          >
+            <TrendingUp size={16} />
+            Top
+          </button>
+        </div>
+
+        {/* CREATE POST */}
+
+        {isJoined && (
+          <Link
+            to="/create-post"
+            state={{
+              community: community.name,
+              communityId: community._id,
+            }}
+            className="inline-flex items-center gap-2 rounded-full bg-campus-primary px-4 py-2 text-sm font-semibold text-campus-on-primary hover:bg-campus-hover"
+          >
+            <Plus size={17} />
+            Create post
+          </Link>
+        )}
       </div>
 
-      {postsError ? (
-        <div className="bg-campus-card border border-campus-border rounded-2xl p-8 text-center text-campus-muted">
-          Unable to load community posts.
-        </div>
-      ) : posts.length > 0 ? (
-        <div className="space-y-4">
-          {posts.map((post) => (
-            <PostCard key={post._id} post={post} />
+      {/* POST LOADING STATE */}
+
+      {postsLoading ? (
+        <div role="status" aria-label="Loading posts">
+          {Array.from({ length: 4 }).map((_, index) => (
+            <PostSkeleton key={index} />
           ))}
         </div>
-      ) : (
-        <div className="bg-campus-card border border-campus-border rounded-2xl p-12 text-center">
-          <div className="w-16 h-16 mx-auto bg-campus-primary/10 text-campus-primary rounded-2xl flex items-center justify-center">
-            <Inbox size={32} />
+      ) : postsError ? (
+        /* POST ERROR STATE */
+
+        <div className="py-14 text-center">
+          <p className="font-medium">Unable to load discussions</p>
+
+          <button
+            type="button"
+            onClick={() => setPostsRetry((prev) => prev + 1)}
+            className="campus-button-secondary mt-4"
+          >
+            <RefreshCw size={16} />
+            Try again
+          </button>
+        </div>
+      ) : posts.length === 0 ? (
+        /* EMPTY STATE */
+
+        <div className="flex flex-col items-center py-16 text-center">
+          <div className="mb-4 flex size-14 items-center justify-center rounded-full bg-campus-surface">
+            <MessageSquare
+              size={26}
+              strokeWidth={1.6}
+              className="text-campus-muted"
+            />
           </div>
 
-          <h3 className="font-bold text-lg mt-4">No posts yet</h3>
+          <h2 className="font-semibold">No discussions yet</h2>
 
-          <p className="text-sm text-campus-muted mt-2">
-            Be the first to start a conversation.
+          <p className="mt-2 text-sm text-campus-muted">
+            {isJoined
+              ? "Be the first to start a conversation."
+              : "Join this community to start posting."}
           </p>
 
           {isJoined ? (
@@ -303,19 +442,59 @@ const CommunityDetails = () => {
                 community: community.name,
                 communityId: community._id,
               }}
-              className="inline-block mt-5 bg-campus-primary text-white px-5 py-3 rounded-xl text-sm font-semibold"
+              className="campus-button-primary mt-4"
             >
-              Create First Post
+              <Plus size={16} />
+              Create post
             </Link>
           ) : (
             <button
-              onClick={handleJoin}
+              type="button"
               disabled={joining}
-              className="inline-block mt-5 bg-campus-primary text-white px-5 py-3 rounded-xl text-sm font-semibold disabled:opacity-50"
+              onClick={handleJoin}
+              className="campus-button-primary mt-4"
             >
-              {joining ? "Joining..." : "Join Community"}
+              {joining ? "Joining..." : "Join community"}
             </button>
           )}
+        </div>
+      ) : (
+        /* DISCUSSION FEED */
+
+        <div className="divide-y divide-campus-border">
+          {posts.map((post) => (
+            <PostCard key={post._id} post={post} />
+          ))}
+        </div>
+      )}
+
+      {/* PAGINATION */}
+
+      {!postsLoading && !postsError && totalPages > 1 && (
+        <div className="flex items-center justify-between gap-3 border-t border-campus-border py-5">
+          <button
+            type="button"
+            disabled={page === 1}
+            onClick={() => handlePage(page - 1)}
+            className="campus-button-secondary disabled:opacity-40"
+          >
+            <ChevronLeft size={16} />
+            Previous
+          </button>
+
+          <span className="text-xs text-campus-muted">
+            Page {page} of {totalPages}
+          </span>
+
+          <button
+            type="button"
+            disabled={page >= totalPages}
+            onClick={() => handlePage(page + 1)}
+            className="campus-button-secondary disabled:opacity-40"
+          >
+            Next
+            <ChevronRight size={16} />
+          </button>
         </div>
       )}
     </div>

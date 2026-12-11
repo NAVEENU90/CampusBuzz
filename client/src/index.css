@@ -1,29 +1,134 @@
-@import url("https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap");
-
+@import "@fontsource-variable/geist";
 @import "tailwindcss";
 
-@theme {
-  --color-campus-bg: #0d1117;
-  --color-campus-card: #161b22;
-  --color-campus-secondary: #10151b;
+/* Tailwind class-based dark mode */
+@custom-variant dark (&:where(.dark, .dark *));
 
-  --color-campus-primary: #16a34a;
-  --color-campus-hover: #15803d;
-  --color-campus-accent: #4ade80;
-
-  --color-campus-text: #f0f6fc;
-  --color-campus-muted: #9ca3af;
-  --color-campus-border: #30363d;
-
-  --font-sans: "Inter", sans-serif;
-}
+/* ==============================
+   LIGHT THEME
+================================= */
 
 :root {
+  color-scheme: light;
+
+  --campus-bg: #faf8f5;
+  --campus-card: #ffffff;
+  --campus-secondary: #f5eae4;
+  --campus-surface: #efe9e2;
+
+  --campus-primary: #b84d32;
+  --campus-hover: #9c3d26;
+  --campus-accent: #f5eae4;
+  --campus-on-primary: #ffffff;
+
+  --campus-text: #292522;
+  --campus-muted: #746d65;
+  --campus-border: #e7e1da;
+
+  --campus-upvote: #b84d32;
+  --campus-downvote: #526ba3;
+  --campus-success: #287a50;
+  --campus-danger: #c0392b;
+  --campus-warning: #a16207;
+
+  --campus-scrollbar: #d8cfc6;
+  --campus-scrollbar-hover: #bcb0a5;
+  --campus-selection: #f0d5c9;
+}
+
+/* ==============================
+   DARK THEME
+================================= */
+
+.dark {
   color-scheme: dark;
+
+  --campus-bg: #181614;
+  --campus-card: #211e1b;
+  --campus-secondary: #302923;
+  --campus-surface: #3d342d;
+
+  --campus-primary: #e58b70;
+  --campus-hover: #f09e85;
+  --campus-accent: #493128;
+  --campus-on-primary: #181614;
+
+  --campus-text: #f0eae4;
+  --campus-muted: #b0a69d;
+  --campus-border: #38322d;
+
+  --campus-upvote: #e58b70;
+  --campus-downvote: #93a9df;
+  --campus-success: #6ec99a;
+  --campus-danger: #f08080;
+  --campus-warning: #eab85c;
+
+  --campus-scrollbar: #493f37;
+  --campus-scrollbar-hover: #66584c;
+  --campus-selection: #59392e;
+}
+
+/* ==============================
+   TAILWIND THEME
+================================= */
+
+@theme inline {
+  --font-sans: "Geist Variable", sans-serif;
+
+  --color-campus-bg: var(--campus-bg);
+  --color-campus-card: var(--campus-card);
+  --color-campus-secondary: var(--campus-secondary);
+  --color-campus-surface: var(--campus-surface);
+
+  --color-campus-primary: var(--campus-primary);
+  --color-campus-hover: var(--campus-hover);
+  --color-campus-accent: var(--campus-accent);
+  --color-campus-on-primary: var(--campus-on-primary);
+
+  --color-campus-text: var(--campus-text);
+  --color-campus-muted: var(--campus-muted);
+  --color-campus-border: var(--campus-border);
+
+  --color-campus-upvote: var(--campus-upvote);
+  --color-campus-downvote: var(--campus-downvote);
+  --color-campus-success: var(--campus-success);
+  --color-campus-danger: var(--campus-danger);
+  --color-campus-warning: var(--campus-warning);
+}
+
+/* ==============================
+   GLOBAL STYLES
+================================= */
+
+html {
+  scroll-behavior: smooth;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
 }
 
 body {
   @apply bg-campus-bg text-campus-text font-sans antialiased;
+
+  min-width: 320px;
+  min-height: 100vh;
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+#root {
+  min-height: 100vh;
+}
+
+/* ==============================
+   INTERACTIVE ELEMENTS
+================================= */
+
+button,
+a,
+input,
+textarea,
+select {
+  -webkit-tap-highlight-color: transparent;
 }
 
 button {
@@ -32,14 +137,40 @@ button {
 
 button:disabled {
   cursor: not-allowed;
+  opacity: 0.6;
 }
+
+button,
+a {
+  transition:
+    background-color 150ms ease,
+    color 150ms ease,
+    border-color 150ms ease;
+}
+
+input,
+textarea,
+select {
+  font: inherit;
+}
+
+:focus-visible {
+  outline: 2px solid var(--campus-primary);
+  outline-offset: 3px;
+}
+
+/* ==============================
+   TEXT SELECTION
+================================= */
 
 ::selection {
-  background: #16a34a;
-  color: #ffffff;
+  background: var(--campus-selection);
+  color: var(--campus-text);
 }
 
-/* Scrollbar */
+/* ==============================
+   SCROLLBAR
+================================= */
 
 ::-webkit-scrollbar {
   width: 7px;
@@ -47,22 +178,128 @@ button:disabled {
 }
 
 ::-webkit-scrollbar-track {
-  background: #0d1117;
+  background: transparent;
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #30363d;
+  background: var(--campus-scrollbar);
   border-radius: 10px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #16a34a;
+  background: var(--campus-scrollbar-hover);
 }
 
-/* SweetAlert2 */
+/* ==============================
+   REUSABLE UI UTILITIES
+================================= */
 
-.swal2-popup {
-  border: 1px solid #30363d;
-  border-radius: 20px !important;
-  font-family: "Inter", sans-serif;
+@utility campus-panel {
+  @apply rounded-lg border border-campus-border bg-campus-card;
+}
+
+@utility campus-button-primary {
+  @apply inline-flex items-center justify-center gap-2
+    rounded-full bg-campus-primary px-4 py-2
+    font-medium text-campus-on-primary
+    hover:bg-campus-hover
+    disabled:opacity-50;
+}
+
+@utility campus-button-secondary {
+  @apply inline-flex items-center justify-center gap-2
+    rounded-full bg-campus-surface px-4 py-2
+    font-medium text-campus-text
+    hover:bg-campus-border;
+}
+
+@utility campus-icon-button {
+  @apply inline-flex items-center justify-center
+    rounded-full p-2 text-campus-muted
+    hover:bg-campus-surface hover:text-campus-text;
+}
+
+@utility campus-input {
+  @apply w-full rounded-lg border border-campus-border
+    bg-campus-card px-4 py-2.5 text-campus-text
+    placeholder:text-campus-muted
+    focus:border-campus-primary focus:outline-none
+    focus:ring-2 focus:ring-campus-primary/10;
+}
+
+@utility campus-nav-item {
+  @apply flex items-center gap-3 rounded-lg
+    px-3 py-2.5 text-campus-text
+    hover:bg-campus-surface;
+}
+
+@utility campus-nav-active {
+  @apply bg-campus-secondary font-medium text-campus-primary;
+}
+
+/* ==============================
+   ANIMATIONS
+================================= */
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes slide-up {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@utility animate-fade-in {
+  animation: fade-in 180ms ease-out both;
+}
+
+@utility animate-slide-up {
+  animation: slide-up 200ms ease-out both;
+}
+
+/* ==============================
+   ACCESSIBILITY
+================================= */
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+/* ADMIN CHART COLORS */
+
+:root {
+  --chart-1: #b84d32;
+  --chart-2: #8b70bb;
+  --chart-3: #5275b4;
+  --chart-4: #398661;
+  --chart-5: #c96b63;
+  --chart-6: #c69b4a;
+}
+
+.dark {
+  --chart-1: #e58b70;
+  --chart-2: #b5a0e5;
+  --chart-3: #93afe5;
+  --chart-4: #6ec99a;
+  --chart-5: #f08080;
+  --chart-6: #eab85c;
 }

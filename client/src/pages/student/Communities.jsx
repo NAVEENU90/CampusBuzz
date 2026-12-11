@@ -1,242 +1,308 @@
 import { useState, useEffect } from "react";
-import { useAuth } from "../../context/AuthContext";
-import {
-  getCommunities,
-  toggleMembership,
-} from "../../services/communityService";
+import { Link } from "react-router-dom";
 
 import {
-  Search,
-  Users,
-  Compass,
-  CheckCircle2,
-  LoaderCircle,
+  Plus,
+  Clock3,
+  TrendingUp,
+  LayoutList,
+  AlignJustify,
+  ChevronLeft,
+  ChevronRight,
+  RefreshCw,
+  MessageSquare,
 } from "lucide-react";
 
-import toast from "react-hot-toast";
-import CommunityCard from "../../components/communities/CommunityCard";
+import PostCard from "../../components/posts/PostCard";
+import { PostSkeleton, Skeleton } from "../../components/common/Skeleton";
 
-const Communities = () => {
-  const { user } = useAuth();
+import { getPosts } from "../../services/postService";
 
-  const [communities, setCommunities] = useState([]);
-  const [search, setSearch] = useState("");
-  const [activeTab, setActiveTab] = useState("all");
+const Home = () => {
+  // STATE
+
+  const [posts, setPosts] = useState([]);
+  const [sort, setSort] = useState("new");
+  const [page, setPage] = useState(1);
+  const [totalPages, setTotalPages] = useState(1);
 
   const [loading, setLoading] = useState(true);
-  const [joiningId, setJoiningId] = useState(null);
+  const [error, setError] = useState(false);
+  const [retry, setRetry] = useState(0);
 
-  // FETCH COMMUNITIES
+  // VIEW PREFERENCE
+
+  const [view, setView] = useState(() => {
+    return localStorage.getItem("campusbuzz-feed-view") === "compact"
+      ? "compact"
+      : "card";
+  });
+
   useEffect(() => {
-    const fetchCommunities = async () => {
+    localStorage.setItem("campusbuzz-feed-view", view);
+  }, [view]);
+
+  // FETCH POSTS
+
+  useEffect(() => {
+    let cancelled = false;
+
+    const fetchPosts = async () => {
       try {
         setLoading(true);
+        setError(false);
 
-        const data = await getCommunities();
+        const data = await getPosts({
+          sort,
+          page,
+        });
 
-        setCommunities(data);
-      } catch (error) {
-        toast.error(
-          error.response?.data?.message || "Failed to load communities",
-        );
+        if (!cancelled) {
+          setPosts(data.posts || []);
+          setTotalPages(data.totalPages || 1);
+        }
+      } catch {
+        if (!cancelled) {
+          setError(true);
+        }
       } finally {
-        setLoading(false);
+        if (!cancelled) {
+          setLoading(false);
+        }
       }
     };
 
-    fetchCommunities();
-  }, []);
+    fetchPosts();
 
-  // CHECK MEMBERSHIP
-  const isJoined = (community) => {
-    if (!user?._id) return false;
+    return () => {
+      cancelled = true;
+    };
+  }, [sort, page, retry]);
 
-    return (
-      community.members?.some(
-        (member) => String(member._id || member) === String(user._id),
-      ) ?? false
-    );
+  // CHANGE SORT
+
+  const handleSort = (value) => {
+    setSort(value);
+    setPage(1);
   };
 
-  // JOIN OR LEAVE COMMUNITY
-  const handleJoin = async (id) => {
-    if (joiningId) return;
+  // CHANGE PAGE
 
-    try {
-      setJoiningId(id);
+  const handlePage = (value) => {
+    if (value < 1 || value > totalPages) return;
 
-      const data = await toggleMembership(id);
+    setPage(value);
 
-      setCommunities((prev) =>
-        prev.map((community) =>
-          community._id === id
-            ? {
-                ...community,
-                members: data.community.members,
-              }
-            : community,
-        ),
-      );
-
-      toast.success(data.message);
-    } catch (error) {
-      toast.error(error.response?.data?.message || "Something went wrong");
-    } finally {
-      setJoiningId(null);
-    }
+    window.scrollTo({
+      top: 0,
+      behavior: "instant",
+    });
   };
-
-  // SEARCH AND FILTER
-  const filteredCommunities = communities.filter((community) => {
-    const query = search.trim().toLowerCase();
-
-    const matchesSearch =
-      community.name.toLowerCase().includes(query) ||
-      community.description.toLowerCase().includes(query);
-
-    const matchesTab = activeTab === "all" || isJoined(community);
-
-    return matchesSearch && matchesTab;
-  });
-
-  // JOINED COMMUNITY COUNT
-  const joinedCount = communities.filter((community) =>
-    isJoined(community),
-  ).length;
 
   return (
-    <div className="space-y-5">
+    <div className="w-full min-w-0 animate-fade-in">
       {/* PAGE HEADER */}
 
-      <div>
-        <h1 className="text-2xl sm:text-3xl font-bold tracking-tight">
-          Communities
-        </h1>
+      <div className="mb-5 flex items-center justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-bold tracking-tight">Home</h1>
 
-        <p className="text-sm text-campus-muted mt-2">
-          Find your people. Explore your interests.
-        </p>
-      </div>
-
-      {/* COMMUNITY BANNER */}
-
-      <section className="bg-campus-secondary text-white rounded-2xl p-6">
-        <Compass size={32} className="mb-4" />
-
-        <h2 className="text-xl sm:text-2xl font-bold">Discover your campus.</h2>
-
-        <p className="text-sm text-white/70 mt-2 leading-relaxed">
-          Join communities that match your interests, connect with students and
-          be part of the conversation.
-        </p>
-
-        <div className="flex flex-wrap gap-6 mt-5">
-          <div>
-            <p className="text-2xl font-bold">{communities.length}</p>
-
-            <p className="text-xs text-white/70">Communities</p>
-          </div>
-
-          <div>
-            <p className="text-2xl font-bold">{joinedCount}</p>
-
-            <p className="text-xs text-white/70">Joined</p>
-          </div>
+          <p className="mt-1 text-sm text-campus-muted">
+            Discover what's happening on campus.
+          </p>
         </div>
-      </section>
 
-      {/* SEARCH */}
+        <Link
+          to="/create-post"
+          className="inline-flex shrink-0 items-center gap-2 rounded-full bg-campus-primary px-4 py-2.5 text-sm font-semibold text-campus-on-primary transition-colors hover:bg-campus-hover"
+        >
+          <Plus size={18} />
 
-      <div className="relative">
-        <Search
-          size={20}
-          className="absolute left-4 top-1/2 -translate-y-1/2 text-campus-muted"
-        />
+          <span className="hidden sm:inline">Create post</span>
 
-        <input
-          type="search"
-          aria-label="Search communities"
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          placeholder="Search communities..."
-          className="w-full h-13 bg-campus-card border border-campus-border rounded-xl pl-12 pr-4 text-sm outline-none focus:border-campus-primary"
-        />
+          <span className="sm:hidden">Post</span>
+        </Link>
       </div>
 
-      {/* FILTER TABS */}
+      {/* FEED TOOLBAR */}
 
-      <div className="flex flex-wrap items-center gap-2">
-        <button
-          type="button"
-          onClick={() => setActiveTab("all")}
-          className={`flex items-center gap-2 px-4 py-3 rounded-xl text-sm font-medium ${
-            activeTab === "all"
-              ? "bg-campus-primary text-white"
-              : "bg-campus-card text-campus-muted"
-          }`}
-        >
-          <Users size={18} />
-          All Communities
-        </button>
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-campus-border pb-3">
+        {/* SORT OPTIONS */}
 
-        <button
-          type="button"
-          onClick={() => setActiveTab("joined")}
-          className={`flex items-center gap-2 px-4 py-3 rounded-xl text-sm font-medium ${
-            activeTab === "joined"
-              ? "bg-campus-primary text-white"
-              : "bg-campus-card text-campus-muted"
-          }`}
+        <div className="flex items-center gap-1">
+          <button
+            type="button"
+            aria-pressed={sort === "new"}
+            onClick={() => handleSort("new")}
+            className={`inline-flex items-center gap-2 rounded-full px-3 py-2 text-sm font-medium transition-colors ${
+              sort === "new"
+                ? "bg-campus-surface text-campus-primary"
+                : "text-campus-muted hover:bg-campus-surface"
+            }`}
+          >
+            <Clock3 size={16} />
+            Latest
+          </button>
+
+          <button
+            type="button"
+            aria-pressed={sort === "top"}
+            onClick={() => handleSort("top")}
+            className={`inline-flex items-center gap-2 rounded-full px-3 py-2 text-sm font-medium transition-colors ${
+              sort === "top"
+                ? "bg-campus-surface text-campus-primary"
+                : "text-campus-muted hover:bg-campus-surface"
+            }`}
+          >
+            <TrendingUp size={16} />
+            Top
+          </button>
+        </div>
+
+        {/* VIEW OPTIONS */}
+
+        <div
+          role="group"
+          aria-label="Feed layout"
+          className="flex items-center gap-1 rounded-lg border border-campus-border p-1"
         >
-          <CheckCircle2 size={18} />
-          Joined ({joinedCount})
-        </button>
+          <button
+            type="button"
+            title="Card view"
+            aria-label="Card view"
+            aria-pressed={view === "card"}
+            onClick={() => setView("card")}
+            className={`rounded-md p-2 ${
+              view === "card"
+                ? "bg-campus-surface text-campus-primary"
+                : "text-campus-muted hover:bg-campus-surface"
+            }`}
+          >
+            <LayoutList size={17} />
+          </button>
+
+          <button
+            type="button"
+            title="Compact view"
+            aria-label="Compact view"
+            aria-pressed={view === "compact"}
+            onClick={() => setView("compact")}
+            className={`rounded-md p-2 ${
+              view === "compact"
+                ? "bg-campus-surface text-campus-primary"
+                : "text-campus-muted hover:bg-campus-surface"
+            }`}
+          >
+            <AlignJustify size={17} />
+          </button>
+        </div>
       </div>
 
-      {/* COMMUNITY CARDS */}
+      {/* LOADING STATE */}
 
       {loading ? (
-        <div className="flex items-center justify-center py-16">
-          <LoaderCircle
-            size={32}
-            className="animate-spin text-campus-primary"
-          />
-        </div>
-      ) : filteredCommunities.length > 0 ? (
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          {filteredCommunities.map((community) => (
-            <CommunityCard
-              key={community._id}
-              community={{
-                ...community,
-                id: community._id,
-                members: community.members?.length || 0,
-                isJoined: isJoined(community),
-              }}
-              onToggleJoin={handleJoin}
-              joining={joiningId === community._id}
-            />
-          ))}
-        </div>
-      ) : (
-        <div className="bg-campus-card border border-campus-border rounded-2xl p-12 text-center">
-          <Search size={40} className="mx-auto text-campus-primary" />
+        <div role="status" aria-label="Loading posts">
+          {Array.from({ length: 5 }).map((_, index) =>
+            view === "compact" ? (
+              <div
+                key={index}
+                className="space-y-3 border-b border-campus-border px-4 py-4"
+              >
+                <div className="flex items-center gap-2">
+                  <Skeleton className="size-7 rounded-full" />
+                  <Skeleton className="h-3 w-32" />
+                </div>
 
-          <h2 className="font-bold text-lg mt-4">No communities found</h2>
+                <Skeleton className="h-4 w-4/5" />
 
-          <p className="text-sm text-campus-muted mt-2">
-            Try another search or explore all communities.
+                <div className="flex gap-2">
+                  <Skeleton className="h-7 w-20 rounded-full" />
+                  <Skeleton className="h-7 w-16 rounded-full" />
+                </div>
+              </div>
+            ) : (
+              <PostSkeleton key={index} />
+            ),
+          )}
+        </div>
+      ) : error ? (
+        /* ERROR STATE */
+
+        <div className="flex flex-col items-center py-16 text-center">
+          <h2 className="font-semibold">Unable to load posts</h2>
+
+          <p className="mt-2 text-sm text-campus-muted">
+            Please check your connection and try again.
           </p>
 
           <button
             type="button"
-            onClick={() => {
-              setSearch("");
-              setActiveTab("all");
-            }}
-            className="mt-5 px-5 py-3 bg-campus-primary text-white rounded-xl text-sm font-medium"
+            onClick={() => setRetry((prev) => prev + 1)}
+            className="campus-button-secondary mt-4"
           >
-            Explore Communities
+            <RefreshCw size={16} />
+            Try again
+          </button>
+        </div>
+      ) : posts.length === 0 ? (
+        /* EMPTY STATE */
+
+        <div className="flex flex-col items-center py-16 text-center">
+          <div className="mb-4 flex size-14 items-center justify-center rounded-full bg-campus-surface">
+            <MessageSquare
+              size={26}
+              strokeWidth={1.6}
+              className="text-campus-muted"
+            />
+          </div>
+
+          <h2 className="font-semibold">No discussions yet</h2>
+
+          <p className="mt-1 text-sm text-campus-muted">
+            Start a conversation with your campus community.
+          </p>
+
+          <Link to="/create-post" className="campus-button-primary mt-4">
+            <Plus size={17} />
+            Create post
+          </Link>
+        </div>
+      ) : (
+        /* POST FEED */
+
+        <div className="divide-y divide-campus-border">
+          {posts.map((post) => (
+            <PostCard key={post._id} post={post} compact={view === "compact"} />
+          ))}
+        </div>
+      )}
+
+      {/* PAGINATION */}
+
+      {!loading && !error && totalPages > 1 && (
+        <div className="flex items-center justify-between gap-3 border-t border-campus-border py-5">
+          <button
+            type="button"
+            disabled={page === 1}
+            onClick={() => handlePage(page - 1)}
+            className="campus-button-secondary disabled:opacity-40"
+          >
+            <ChevronLeft size={16} />
+            Previous
+          </button>
+
+          <span className="text-xs text-campus-muted sm:text-sm">
+            Page {page} of {totalPages}
+          </span>
+
+          <button
+            type="button"
+            disabled={page >= totalPages}
+            onClick={() => handlePage(page + 1)}
+            className="campus-button-secondary disabled:opacity-40"
+          >
+            Next
+            <ChevronRight size={16} />
           </button>
         </div>
       )}
@@ -244,4 +310,4 @@ const Communities = () => {
   );
 };
 
-export default Communities;
+export default Home;

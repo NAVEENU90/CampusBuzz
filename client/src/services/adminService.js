@@ -83,3 +83,15 @@ export const deleteCommunity = async (id) => {
 
   return data;
 };
+
+export const getAnalytics = async (days = 7, signal) => {
+  const { data } = await axiosInstance.get(
+    "/admin/analytics",
+    {
+      params: { days },
+      signal,
+    }
+  );
+
+  return data.analytics;
+};

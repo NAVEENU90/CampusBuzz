@@ -1,12 +1,17 @@
 import { useState, useEffect } from "react";
-import { useNavigate, useLocation } from "react-router-dom";
-import { X, Plus, Image, Send, MessagesSquare } from "lucide-react";
+import { useNavigate, useLocation, Link } from "react-router-dom";
+
+import { X, Image, LoaderCircle, RefreshCw, Users, Send } from "lucide-react";
 
 import toast from "react-hot-toast";
 
 import { useAuth } from "../../context/AuthContext";
+
 import { getCommunities } from "../../services/communityService";
 import { createPost } from "../../services/postService";
+
+import CommunityIcon from "../common/CommunityIcon";
+import { Skeleton } from "../common/Skeleton";
 
 const CreatePostModal = () => {
   const navigate = useNavigate();
@@ -14,9 +19,7 @@ const CreatePostModal = () => {
 
   const { user } = useAuth();
 
-  const [communities, setCommunities] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [submitting, setSubmitting] = useState(false);
+  // FORM STATE
 
   const [formData, setFormData] = useState({
     community: location.state?.communityId || "",
@@ -25,73 +28,157 @@ const CreatePostModal = () => {
     image: "",
   });
 
+  // COMMUNITY STATE
+
+  const [communities, setCommunities] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(false);
+  const [retry, setRetry] = useState(0);
+
+  // SUBMISSION STATE
+
+  const [submitting, setSubmitting] = useState(false);
+  const [imageError, setImageError] = useState(false);
+
   // FETCH JOINED COMMUNITIES
 
   useEffect(() => {
+    let cancelled = false;
+
     const fetchCommunities = async () => {
       try {
+        setLoading(true);
+        setError(false);
+
         const data = await getCommunities();
 
-        const joinedCommunities = data.filter((community) =>
-          community.members.includes(user?._id),
+        const joined = data.filter((community) =>
+          (community.members || []).some(
+            (member) => String(member._id || member) === String(user?._id),
+          ),
         );
 
-        setCommunities(joinedCommunities);
+        if (!cancelled) {
+          setCommunities(joined);
 
-        setFormData((prev) => ({
-          ...prev,
-          community: joinedCommunities.some(
-            (community) => community._id === prev.community,
-          )
-            ? prev.community
-            : joinedCommunities[0]?._id || "",
-        }));
-      } catch (error) {
-        toast.error("Failed to load communities");
+          setFormData((prev) => ({
+            ...prev,
+            community: joined.some(
+              (community) => community._id === prev.community,
+            )
+              ? prev.community
+              : "",
+          }));
+        }
+      } catch {
+        if (!cancelled) {
+          setError(true);
+        }
       } finally {
-        setLoading(false);
+        if (!cancelled) {
+          setLoading(false);
+        }
       }
     };
 
     fetchCommunities();
-  }, [user?._id]);
+
+    return () => {
+      cancelled = true;
+    };
+  }, [user?._id, retry]);
+
+  // PREVENT BACKGROUND SCROLLING
+
+  useEffect(() => {
+    const previousOverflow = document.body.style.overflow;
+
+    document.body.style.overflow = "hidden";
+
+    return () => {
+      document.body.style.overflow = previousOverflow;
+    };
+  }, []);
+
+  // CLOSE MODAL USING ESCAPE
+
+  useEffect(() => {
+    const handleEscape = (event) => {
+      if (event.key === "Escape" && !submitting) {
+        navigate("/", { replace: true });
+      }
+    };
+
+    document.addEventListener("keydown", handleEscape);
+
+    return () => {
+      document.removeEventListener("keydown", handleEscape);
+    };
+  }, [navigate, submitting]);
+
+  // SELECTED COMMUNITY
+
+  const selectedCommunity = communities.find(
+    (community) => community._id === formData.community,
+  );
 
   // HANDLE INPUT CHANGES
 
-  const handleChange = (e) => {
+  const handleChange = (event) => {
+    const { name, value } = event.target;
+
     setFormData((prev) => ({
       ...prev,
-      [e.target.name]: e.target.value,
+      [name]: value,
     }));
+
+    if (name === "image") {
+      setImageError(false);
+    }
   };
+
+  // VALIDATE IMAGE URL
+
+  const isValidImageUrl = (value) => {
+    try {
+      const url = new URL(value);
+
+      return url.protocol === "https:" || url.protocol === "http:";
+    } catch {
+      return false;
+    }
+  };
+
+  const imageUrl = formData.image.trim();
+
+  const validImage = !imageUrl || isValidImageUrl(imageUrl);
 
   // CLOSE MODAL
 
   const handleClose = () => {
-    navigate("/", { replace: true });
+    if (!submitting) {
+      navigate("/", { replace: true });
+    }
   };
+
+  // CHECK FORM VALIDITY
+
+  const canSubmit =
+    !!selectedCommunity &&
+    !!formData.title.trim() &&
+    formData.title.trim().length <= 200 &&
+    !!formData.content.trim() &&
+    validImage &&
+    !loading &&
+    !error &&
+    !submitting;
 
   // CREATE POST
 
-  const handleSubmit = async (e) => {
-    e.preventDefault();
+  const handleSubmit = async (event) => {
+    event.preventDefault();
 
-    if (submitting) return;
-
-    if (!formData.community) {
-      toast.error("Please select a community");
-      return;
-    }
-
-    if (!formData.title.trim()) {
-      toast.error("Please enter a title");
-      return;
-    }
-
-    if (!formData.content.trim()) {
-      toast.error("Please enter post content");
-      return;
-    }
+    if (!canSubmit) return;
 
     try {
       setSubmitting(true);
@@ -100,170 +187,308 @@ const CreatePostModal = () => {
         community: formData.community,
         title: formData.title.trim(),
         content: formData.content.trim(),
-        image: formData.image.trim(),
+        image: imageUrl,
       });
 
-      toast.success(data.message);
+      toast.success("Post created successfully");
 
       navigate(`/posts/${data.post._id}`, {
         replace: true,
       });
     } catch (error) {
-      toast.error(error.response?.data?.message || "Failed to create post");
+      toast.error(error.response?.data?.message || "Unable to create post");
     } finally {
       setSubmitting(false);
     }
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
-      <div className="w-full max-w-2xl max-h-[90vh] overflow-y-auto bg-campus-card border border-campus-border rounded-2xl shadow-2xl">
+    <div
+      className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 p-3 sm:p-6"
+      onClick={handleClose}
+    >
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="create-post-title"
+        onClick={(event) => event.stopPropagation()}
+        className="flex max-h-[90dvh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-campus-border bg-campus-card shadow-xl"
+      >
         {/* MODAL HEADER */}
 
-        <div className="flex items-center justify-between p-5 sm:p-6 border-b border-campus-border">
-          <div className="flex items-center gap-3">
-            <div className="w-11 h-11 rounded-xl bg-campus-primary/10 text-campus-primary flex items-center justify-center">
-              <Plus size={24} />
-            </div>
-
-            <div>
-              <h2 className="text-xl font-bold">Create Post</h2>
-
-              <p className="text-xs text-campus-muted mt-1">
-                Start a conversation with your campus.
-              </p>
-            </div>
-          </div>
+        <header className="flex shrink-0 items-center justify-between border-b border-campus-border px-5 py-4">
+          <h2
+            id="create-post-title"
+            className="text-xl font-bold tracking-tight"
+          >
+            Create a post
+          </h2>
 
           <button
             type="button"
-            onClick={handleClose}
-            disabled={submitting}
             aria-label="Close modal"
-            className="p-2 rounded-lg text-campus-muted hover:bg-campus-bg"
+            disabled={submitting}
+            onClick={handleClose}
+            className="campus-icon-button"
           >
-            <X size={22} />
+            <X size={21} />
           </button>
-        </div>
+        </header>
 
         {/* POST FORM */}
 
-        <form onSubmit={handleSubmit} className="p-5 sm:p-6 space-y-5">
-          {/* COMMUNITY SELECTION */}
+        <form onSubmit={handleSubmit} className="flex min-h-0 flex-1 flex-col">
+          {/* SCROLLABLE FORM BODY */}
 
-          <div>
-            <label className="block text-sm font-semibold mb-2">
-              Select Community
-            </label>
+          <div className="min-h-0 flex-1 space-y-5 overflow-y-auto p-5">
+            {/* COMMUNITY SELECTOR */}
 
-            <select
-              name="community"
-              value={formData.community}
-              onChange={handleChange}
-              disabled={loading || submitting}
-              required
-              className="w-full bg-campus-bg border border-campus-border rounded-xl px-4 py-3 text-sm outline-none focus:border-campus-primary"
-            >
-              <option value="">
-                {loading ? "Loading communities..." : "Choose a community"}
-              </option>
+            <div>
+              <label
+                htmlFor="community"
+                className="mb-2 block text-sm font-semibold"
+              >
+                Community
+              </label>
 
-              {communities.map((community) => (
-                <option key={community._id} value={community._id}>
-                  {community.icon} c/{community.name}
-                </option>
-              ))}
-            </select>
-
-            {!loading && communities.length === 0 && (
-              <div className="flex items-center gap-2 text-sm text-campus-muted mt-3">
-                <MessagesSquare size={17} />
-
-                <span>Join a community before creating a post.</span>
-
-                <button
-                  type="button"
-                  onClick={() => navigate("/communities")}
-                  className="text-campus-primary font-semibold"
+              {loading ? (
+                <div
+                  role="status"
+                  aria-label="Loading communities"
+                  className="flex items-center gap-3"
                 >
-                  Explore
-                </button>
+                  <Skeleton className="size-10 rounded-full" />
+                  <Skeleton className="h-11 flex-1" />
+                </div>
+              ) : error ? (
+                <div className="rounded-lg border border-campus-border p-4">
+                  <p className="text-sm text-campus-muted">
+                    Unable to load communities.
+                  </p>
+
+                  <button
+                    type="button"
+                    onClick={() => setRetry((prev) => prev + 1)}
+                    className="mt-2 inline-flex items-center gap-2 text-sm text-campus-primary"
+                  >
+                    <RefreshCw size={15} />
+                    Try again
+                  </button>
+                </div>
+              ) : communities.length === 0 ? (
+                <div className="rounded-xl border border-campus-border bg-campus-bg p-4">
+                  <div className="flex items-center gap-2">
+                    <Users size={19} />
+
+                    <p className="text-sm font-semibold">
+                      Join a community first
+                    </p>
+                  </div>
+
+                  <p className="mt-2 text-sm text-campus-muted">
+                    You must be a community member before creating a post.
+                  </p>
+
+                  <Link
+                    to="/communities"
+                    className="mt-3 inline-block text-sm font-semibold text-campus-primary"
+                  >
+                    Explore communities
+                  </Link>
+                </div>
+              ) : (
+                <div className="flex items-center gap-3">
+                  <CommunityIcon community={selectedCommunity} size="md" />
+
+                  <select
+                    id="community"
+                    name="community"
+                    value={formData.community}
+                    onChange={handleChange}
+                    disabled={submitting}
+                    required
+                    className="campus-input min-w-0 flex-1"
+                  >
+                    <option value="">Select a community</option>
+
+                    {communities.map((community) => (
+                      <option key={community._id} value={community._id}>
+                        c/{community.slug || community.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
+            </div>
+
+            {/* POST TITLE */}
+
+            <div>
+              <div className="mb-2 flex items-center justify-between">
+                <label htmlFor="title" className="text-sm font-semibold">
+                  Title
+                </label>
+
+                <span className="text-xs tabular-nums text-campus-muted">
+                  {formData.title.length}/200
+                </span>
               </div>
-            )}
+
+              <input
+                id="title"
+                type="text"
+                name="title"
+                value={formData.title}
+                onChange={handleChange}
+                placeholder="Give your post a title"
+                maxLength={200}
+                disabled={submitting}
+                required
+                className="campus-input w-full"
+              />
+            </div>
+
+            {/* POST CONTENT */}
+
+            <div>
+              <label
+                htmlFor="content"
+                className="mb-2 block text-sm font-semibold"
+              >
+                Content
+              </label>
+
+              <textarea
+                id="content"
+                name="content"
+                value={formData.content}
+                onChange={handleChange}
+                placeholder="What would you like to discuss?"
+                rows={6}
+                disabled={submitting}
+                required
+                className="campus-input w-full resize-y leading-relaxed"
+              />
+
+              <p className="mt-1 text-right text-xs text-campus-muted">
+                {formData.content.length} characters
+              </p>
+            </div>
+
+            {/* OPTIONAL IMAGE URL */}
+
+            <div>
+              <label
+                htmlFor="image"
+                className="mb-2 flex items-center gap-2 text-sm font-semibold"
+              >
+                <Image size={17} />
+                Image URL
+                <span className="font-normal text-campus-muted">
+                  (optional)
+                </span>
+              </label>
+
+              <input
+                id="image"
+                type="url"
+                name="image"
+                value={formData.image}
+                onChange={handleChange}
+                placeholder="https://example.com/image.jpg"
+                disabled={submitting}
+                className="campus-input w-full"
+              />
+
+              {!validImage && (
+                <p className="mt-2 text-xs text-campus-danger">
+                  Enter a valid HTTP or HTTPS URL.
+                </p>
+              )}
+
+              {/* IMAGE PREVIEW */}
+
+              {imageUrl && validImage && (
+                <div className="relative mt-3 overflow-hidden rounded-xl border border-campus-border bg-campus-bg">
+                  <button
+                    type="button"
+                    aria-label="Remove image"
+                    disabled={submitting}
+                    onClick={() => {
+                      setFormData((prev) => ({
+                        ...prev,
+                        image: "",
+                      }));
+
+                      setImageError(false);
+                    }}
+                    className="absolute right-2 top-2 z-10 flex size-8 items-center justify-center rounded-full bg-black/70 text-white"
+                  >
+                    <X size={17} />
+                  </button>
+
+                  {imageError ? (
+                    <div className="flex flex-col items-center gap-2 px-4 py-10 text-center">
+                      <Image size={30} className="text-campus-muted" />
+
+                      <p className="text-sm text-campus-muted">
+                        Unable to preview this image.
+                      </p>
+                    </div>
+                  ) : (
+                    <img
+                      key={imageUrl}
+                      src={imageUrl}
+                      alt="Post image preview"
+                      onError={() => setImageError(true)}
+                      className="max-h-64 w-full object-contain"
+                    />
+                  )}
+                </div>
+              )}
+            </div>
           </div>
 
-          {/* POST TITLE */}
+          {/* MODAL FOOTER */}
 
-          <div>
-            <label className="block text-sm font-semibold mb-2">Title</label>
+          <footer className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-t border-campus-border px-5 py-4">
+            <p className="max-w-full truncate text-xs text-campus-muted">
+              {selectedCommunity
+                ? `Posting to c/${
+                    selectedCommunity.slug || selectedCommunity.name
+                  }`
+                : "Select a community to continue"}
+            </p>
 
-            <input
-              type="text"
-              name="title"
-              value={formData.title}
-              onChange={handleChange}
-              placeholder="Give your post a title"
-              required
-              className="w-full bg-campus-bg border border-campus-border rounded-xl px-4 py-3 text-sm outline-none focus:border-campus-primary"
-            />
-          </div>
+            <div className="ml-auto flex items-center gap-2">
+              <button
+                type="button"
+                onClick={handleClose}
+                disabled={submitting}
+                className="campus-button-secondary"
+              >
+                Cancel
+              </button>
 
-          {/* POST CONTENT */}
-
-          <div>
-            <label className="block text-sm font-semibold mb-2">Content</label>
-
-            <textarea
-              name="content"
-              value={formData.content}
-              onChange={handleChange}
-              placeholder="What's on your mind?"
-              rows={6}
-              required
-              className="w-full bg-campus-bg border border-campus-border rounded-xl px-4 py-3 text-sm outline-none focus:border-campus-primary resize-none"
-            />
-          </div>
-
-          {/* OPTIONAL IMAGE */}
-
-          <div>
-            <label className="flex items-center gap-2 text-sm font-semibold mb-2">
-              <Image size={17} />
-              Image URL (Optional)
-            </label>
-
-            <input
-              type="url"
-              name="image"
-              value={formData.image}
-              onChange={handleChange}
-              placeholder="https://example.com/image.jpg"
-              className="w-full bg-campus-bg border border-campus-border rounded-xl px-4 py-3 text-sm outline-none focus:border-campus-primary"
-            />
-          </div>
-
-          {/* FORM ACTIONS */}
-
-          <div className="flex justify-end gap-3 pt-5 border-t border-campus-border">
-            <button
-              type="button"
-              onClick={handleClose}
-              disabled={submitting}
-              className="px-5 py-3 rounded-xl border border-campus-border text-sm font-semibold hover:bg-campus-bg"
-            >
-              Cancel
-            </button>
-
-            <button
-              type="submit"
-              disabled={submitting || loading || communities.length === 0}
-              className="flex items-center gap-2 bg-campus-primary hover:bg-campus-hover text-white px-5 py-3 rounded-xl text-sm font-semibold disabled:opacity-50"
-            >
-              <Send size={17} />
-
-              {submitting ? "Publishing..." : "Publish Post"}
-            </button>
-          </div>
+              <button
+                type="submit"
+                disabled={!canSubmit}
+                className="inline-flex items-center justify-center gap-2 rounded-full bg-campus-primary px-5 py-2.5 text-sm font-semibold text-campus-on-primary transition-colors hover:bg-campus-hover disabled:opacity-40"
+              >
+                {submitting ? (
+                  <>
+                    <LoaderCircle size={16} className="animate-spin" />
+                    Posting...
+                  </>
+                ) : (
+                  <>
+                    <Send size={16} />
+                    Post
+                  </>
+                )}
+              </button>
+            </div>
+          </footer>
         </form>
       </div>
     </div>

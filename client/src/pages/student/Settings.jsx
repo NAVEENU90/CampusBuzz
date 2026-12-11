@@ -1,22 +1,72 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
+
 import {
+  Sun,
+  Moon,
+  Monitor,
+  Palette,
+  ShieldCheck,
   LockKeyhole,
   Eye,
   EyeOff,
-  ShieldCheck,
   LogOut,
-  Save,
+  LoaderCircle,
+  Check,
 } from "lucide-react";
 
 import toast from "react-hot-toast";
 
 import { useAuth } from "../../context/AuthContext";
+import { useTheme } from "../../context/ThemeContext";
+
 import { changePassword } from "../../services/profileService";
 
-const Settings = () => {
+// THEME OPTIONS
+
+const themeOptions = [
+  {
+    label: "Light",
+    value: "light",
+    icon: Sun,
+  },
+  {
+    label: "Dark",
+    value: "dark",
+    icon: Moon,
+  },
+  {
+    label: "System",
+    value: "system",
+    icon: Monitor,
+  },
+];
+
+// PASSWORD FIELDS
+
+const passwordFields = [
+  {
+    name: "currentPassword",
+    label: "Current password",
+    autoComplete: "current-password",
+  },
+  {
+    name: "newPassword",
+    label: "New password",
+    autoComplete: "new-password",
+  },
+  {
+    name: "confirmPassword",
+    label: "Confirm new password",
+    autoComplete: "new-password",
+  },
+];
+
+const Settings = ({ showHeader = true }) => {
   const navigate = useNavigate();
+
   const { logout } = useAuth();
+  const { theme, setTheme } = useTheme();
 
   const [saving, setSaving] = useState(false);
 
@@ -32,70 +82,24 @@ const Settings = () => {
     confirmPassword: false,
   });
 
-  // HANDLE INPUT CHANGES
+  // HANDLE INPUT
 
-  const handleChange = (e) => {
+  const handleChange = (event) => {
+    const { name, value } = event.target;
+
     setFormData((prev) => ({
       ...prev,
-      [e.target.name]: e.target.value,
+      [name]: value,
     }));
   };
 
   // TOGGLE PASSWORD VISIBILITY
 
-  const togglePassword = (field) => {
+  const togglePassword = (name) => {
     setShowPasswords((prev) => ({
       ...prev,
-      [field]: !prev[field],
+      [name]: !prev[name],
     }));
-  };
-
-  // CHANGE PASSWORD
-
-  const handleSubmit = async (e) => {
-    e.preventDefault();
-
-    if (saving) return;
-
-    if (formData.newPassword.length < 8) {
-      toast.error("Password must contain at least 8 characters");
-      return;
-    }
-
-    if (formData.newPassword !== formData.confirmPassword) {
-      toast.error("Passwords do not match");
-      return;
-    }
-
-    if (formData.currentPassword === formData.newPassword) {
-      toast.error("New password must be different");
-      return;
-    }
-
-    try {
-      setSaving(true);
-
-      const data = await changePassword({
-        currentPassword: formData.currentPassword,
-        newPassword: formData.newPassword,
-      });
-
-      toast.success(data.message);
-
-      setFormData({
-        currentPassword: "",
-        newPassword: "",
-        confirmPassword: "",
-      });
-
-      logout();
-
-      navigate("/login", { replace: true });
-    } catch (error) {
-      toast.error(error.response?.data?.message || "Failed to change password");
-    } finally {
-      setSaving(false);
-    }
   };
 
   // LOGOUT
@@ -103,101 +107,211 @@ const Settings = () => {
   const handleLogout = () => {
     logout();
 
-    toast.success("Logged out successfully");
-
-    navigate("/login", { replace: true });
+    navigate("/login", {
+      replace: true,
+    });
   };
 
-  const passwordFields = [
-    {
-      name: "currentPassword",
-      label: "Current Password",
-      placeholder: "Enter current password",
-      autoComplete: "current-password",
-    },
-    {
-      name: "newPassword",
-      label: "New Password",
-      placeholder: "Enter new password",
-      autoComplete: "new-password",
-    },
-    {
-      name: "confirmPassword",
-      label: "Confirm New Password",
-      placeholder: "Confirm new password",
-      autoComplete: "new-password",
-    },
-  ];
+  // CHANGE PASSWORD
+
+  const handleSubmit = async (event) => {
+    event.preventDefault();
+
+    if (saving) return;
+
+    const { currentPassword, newPassword, confirmPassword } = formData;
+
+    if (!currentPassword || !newPassword || !confirmPassword) {
+      toast.error("Please complete all fields");
+      return;
+    }
+
+    if (newPassword.length < 8) {
+      toast.error("Password must contain at least 8 characters");
+      return;
+    }
+
+    if (new TextEncoder().encode(newPassword).length > 72) {
+      toast.error("Password must not exceed 72 bytes");
+      return;
+    }
+
+    if (newPassword !== confirmPassword) {
+      toast.error("Passwords do not match");
+      return;
+    }
+
+    if (currentPassword === newPassword) {
+      toast.error("Choose a different password");
+      return;
+    }
+
+    try {
+      setSaving(true);
+
+      await changePassword({
+        currentPassword,
+        newPassword,
+      });
+
+      toast.success("Password updated. Please log in again.");
+
+      setFormData({
+        currentPassword: "",
+        newPassword: "",
+        confirmPassword: "",
+      });
+
+      handleLogout();
+    } catch (error) {
+      toast.error(error.response?.data?.message || "Unable to change password");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const canSubmit =
+    !!formData.currentPassword &&
+    !!formData.newPassword &&
+    !!formData.confirmPassword &&
+    !saving;
 
   return (
-    <div className="space-y-5">
+    <div className="w-full min-w-0 space-y-5 animate-fade-in">
       {/* PAGE HEADER */}
 
-      <div>
-        <h1 className="text-2xl sm:text-3xl font-bold">Settings</h1>
+      {showHeader && (
+        <div>
+          <h1 className="text-2xl font-semibold tracking-tight">Settings</h1>
 
-        <p className="text-sm text-campus-muted mt-1">
-          Manage your account and security preferences.
-        </p>
-      </div>
+          <p className="mt-1 text-sm text-campus-muted">
+            Manage your account and preferences.
+          </p>
+        </div>
+      )}
 
-      {/* SECURITY SETTINGS */}
+      {/* APPEARANCE SECTION */}
 
-      <section className="bg-campus-card border border-campus-border rounded-2xl p-5 sm:p-7">
-        <div className="flex items-center gap-3 mb-6">
-          <div className="w-12 h-12 rounded-xl bg-campus-primary/10 text-campus-primary flex items-center justify-center">
-            <ShieldCheck size={24} />
+      <section className="campus-panel overflow-hidden">
+        <div className="flex items-center gap-3 border-b border-campus-border p-5">
+          <div className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-campus-secondary text-campus-primary">
+            <Palette size={21} />
           </div>
 
           <div>
-            <h2 className="text-lg font-bold">Account Security</h2>
+            <h2 className="font-semibold">Appearance</h2>
 
-            <p className="text-sm text-campus-muted">
-              Keep your account safe and secure.
+            <p className="mt-1 text-xs text-campus-muted">
+              Customize how CampusBuzz looks.
             </p>
           </div>
         </div>
 
-        {/* CHANGE PASSWORD FORM */}
+        <div className="p-5">
+          <p className="mb-3 text-sm font-medium">Color theme</p>
 
-        <form onSubmit={handleSubmit} className="space-y-5 max-w-xl">
+          <div
+            role="group"
+            aria-label="Color theme"
+            className="grid grid-cols-3 gap-3"
+          >
+            {themeOptions.map((option) => {
+              const Icon = option.icon;
+
+              const selected = theme === option.value;
+
+              return (
+                <button
+                  key={option.value}
+                  type="button"
+                  aria-pressed={selected}
+                  onClick={() => setTheme(option.value)}
+                  className={`
+                    relative flex flex-col items-center
+                    justify-center gap-3 rounded-xl
+                    border p-4 transition-colors
+                    ${
+                      selected
+                        ? "border-campus-primary bg-campus-secondary text-campus-primary"
+                        : "border-campus-border text-campus-muted hover:bg-campus-surface"
+                    }
+                  `}
+                >
+                  {selected && (
+                    <Check size={14} className="absolute right-2 top-2" />
+                  )}
+
+                  <Icon size={25} strokeWidth={1.7} />
+
+                  <span className="text-xs font-semibold sm:text-sm">
+                    {option.label}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+
+          <p className="mt-3 text-xs text-campus-muted">
+            System mode follows your device appearance settings.
+          </p>
+        </div>
+      </section>
+
+      {/* PASSWORD SECTION */}
+
+      <section className="campus-panel overflow-hidden">
+        <div className="flex items-center gap-3 border-b border-campus-border p-5">
+          <div className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-campus-secondary text-campus-primary">
+            <ShieldCheck size={21} />
+          </div>
+
+          <div>
+            <h2 className="font-semibold">Change password</h2>
+
+            <p className="mt-1 text-xs text-campus-muted">
+              Keep your account secure.
+            </p>
+          </div>
+        </div>
+
+        <form onSubmit={handleSubmit} className="space-y-5 p-5">
           {passwordFields.map((field) => (
             <div key={field.name}>
               <label
                 htmlFor={field.name}
-                className="block text-sm font-semibold mb-2"
+                className="mb-2 block text-sm font-medium"
               >
                 {field.label}
               </label>
 
               <div className="relative">
                 <LockKeyhole
-                  size={18}
-                  className="absolute left-4 top-1/2 -translate-y-1/2 text-campus-muted"
+                  size={17}
+                  className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-campus-muted"
                 />
 
                 <input
                   id={field.name}
-                  type={showPasswords[field.name] ? "text" : "password"}
                   name={field.name}
+                  type={showPasswords[field.name] ? "text" : "password"}
                   value={formData[field.name]}
                   onChange={handleChange}
-                  placeholder={field.placeholder}
                   autoComplete={field.autoComplete}
+                  placeholder={`Enter ${field.label.toLowerCase()}`}
                   disabled={saving}
                   required
-                  className="w-full bg-campus-bg border border-campus-border rounded-xl pl-11 pr-12 py-3 text-sm outline-none focus:border-campus-primary"
+                  className="campus-input w-full pl-10 pr-11"
                 />
 
                 <button
                   type="button"
-                  onClick={() => togglePassword(field.name)}
                   aria-label={
                     showPasswords[field.name]
-                      ? `Hide ${field.label}`
-                      : `Show ${field.label}`
+                      ? `Hide ${field.label.toLowerCase()}`
+                      : `Show ${field.label.toLowerCase()}`
                   }
-                  className="absolute right-4 top-1/2 -translate-y-1/2 text-campus-muted hover:text-campus-primary"
+                  onClick={() => togglePassword(field.name)}
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-campus-muted hover:text-campus-text"
                 >
                   {showPasswords[field.name] ? (
                     <EyeOff size={18} />
@@ -206,52 +320,72 @@ const Settings = () => {
                   )}
                 </button>
               </div>
+
+              {field.name === "newPassword" && (
+                <p className="mt-2 text-xs text-campus-muted">
+                  Use at least 8 characters.
+                </p>
+              )}
+
+              {field.name === "confirmPassword" &&
+                formData.confirmPassword &&
+                formData.newPassword !== formData.confirmPassword && (
+                  <p className="mt-2 text-xs text-campus-danger">
+                    Passwords do not match.
+                  </p>
+                )}
             </div>
           ))}
 
-          <p className="text-xs text-campus-muted">
-            Your new password must contain at least 8 characters.
-          </p>
+          {/* PASSWORD FOOTER */}
 
-          <button
-            type="submit"
-            disabled={saving}
-            className="flex items-center justify-center gap-2 bg-campus-primary hover:bg-campus-hover text-white px-5 py-3 rounded-xl text-sm font-semibold disabled:opacity-50"
-          >
-            <Save size={17} />
+          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-campus-border pt-4">
+            <p className="text-xs text-campus-muted">
+              You will be logged out after updating.
+            </p>
 
-            {saving ? "Updating..." : "Update Password"}
-          </button>
+            <button
+              type="submit"
+              disabled={!canSubmit}
+              className="campus-button-primary ml-auto disabled:opacity-50"
+            >
+              {saving ? (
+                <>
+                  <LoaderCircle size={16} className="animate-spin" />
+                  Updating...
+                </>
+              ) : (
+                "Update password"
+              )}
+            </button>
+          </div>
         </form>
       </section>
 
-      {/* LOGOUT SECTION */}
+      {/* ACCOUNT SESSION */}
 
-      <section className="bg-campus-card border border-campus-border rounded-2xl p-5 sm:p-7">
-        <div className="flex flex-wrap items-center justify-between gap-4">
-          <div className="flex items-center gap-3">
-            <div className="w-12 h-12 rounded-xl bg-red-500/10 text-red-400 flex items-center justify-center">
-              <LogOut size={24} />
-            </div>
-
-            <div>
-              <h2 className="font-bold">Logout</h2>
-
-              <p className="text-sm text-campus-muted mt-1">
-                Sign out of your CampusBuzz account.
-              </p>
-            </div>
-          </div>
-
-          <button
-            onClick={handleLogout}
-            disabled={saving}
-            className="flex items-center gap-2 bg-red-500/10 hover:bg-red-500/20 border border-red-500/20 text-red-400 px-5 py-3 rounded-xl text-sm font-semibold disabled:opacity-50"
-          >
-            <LogOut size={17} />
-            Logout
-          </button>
+      <section className="campus-panel flex flex-wrap items-center gap-3 p-5">
+        <div className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-campus-danger/10 text-campus-danger">
+          <LogOut size={20} />
         </div>
+
+        <div className="min-w-0 flex-1">
+          <h2 className="text-sm font-semibold">Account session</h2>
+
+          <p className="mt-1 text-xs text-campus-muted">
+            Sign out of your CampusBuzz account.
+          </p>
+        </div>
+
+        <button
+          type="button"
+          disabled={saving}
+          onClick={handleLogout}
+          className="inline-flex items-center gap-2 rounded-lg border border-campus-danger/30 px-4 py-2.5 text-sm font-semibold text-campus-danger transition-colors hover:bg-campus-danger/10 disabled:opacity-50"
+        >
+          <LogOut size={16} />
+          Log out
+        </button>
       </section>
     </div>
   );

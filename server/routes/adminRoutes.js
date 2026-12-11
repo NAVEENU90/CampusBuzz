@@ -1,5 +1,6 @@
 import express from "express";
 
+import { getAnalytics } from "../controllers/analyticsController.js";
 import {
   getDashboardStats,
   getAllUsers,
@@ -27,6 +28,7 @@ router.use(protect, adminOnly);
 
 // Dashboard
 router.get("/stats", getDashboardStats);
+router.get("/analytics", getAnalytics);
 
 // User management
 router.get("/users", getAllUsers);

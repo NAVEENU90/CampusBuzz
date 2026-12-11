@@ -1,59 +1,101 @@
-import { Link, NavLink, useNavigate } from "react-router-dom";
+import { NavLink, useNavigate } from "react-router-dom";
+
 import {
-  MessagesSquare,
   LayoutDashboard,
   Users,
   FileText,
+  MessagesSquare,
   Settings,
   ExternalLink,
   LogOut,
   X,
   ShieldCheck,
 } from "lucide-react";
-import confirmAction from "../../lib/confirmAction";
-const AdminSidebar = ({ isOpen, onClose }) => {
+
+import { useAuth } from "../../context/AuthContext";
+
+const managementLinks = [
+  {
+    label: "Dashboard",
+    path: "/admin",
+    icon: LayoutDashboard,
+    end: true,
+  },
+  {
+    label: "Students",
+    path: "/admin/students",
+    icon: Users,
+  },
+  {
+    label: "Posts",
+    path: "/admin/posts",
+    icon: FileText,
+  },
+  {
+    label: "Communities",
+    path: "/admin/communities",
+    icon: MessagesSquare,
+  },
+];
+
+const accountLinks = [
+  {
+    label: "Settings",
+    path: "/admin/settings",
+    icon: Settings,
+  },
+  {
+    label: "Student view",
+    path: "/",
+    icon: ExternalLink,
+    end: true,
+  },
+];
+
+const AdminSidebar = ({
+  isOpen = false,
+  onClose = () => {},
+  collapsed = false,
+}) => {
+  const { logout } = useAuth();
   const navigate = useNavigate();
 
-  const navigation = [
-    {
-      name: "Dashboard",
-      path: "/admin",
-      icon: LayoutDashboard,
-    },
-    {
-      name: "Students",
-      path: "/admin/students",
-      icon: Users,
-    },
-    {
-      name: "Posts",
-      path: "/admin/posts",
-      icon: FileText,
-    },
-    {
-      name: "Communities",
-      path: "/admin/communities",
-      icon: MessagesSquare,
-    },
-  ];
-
-  const linkClasses = ({ isActive }) =>
-    `flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium transition-colors ${
-      isActive
-        ? "bg-campus-primary text-white"
-        : "text-white/70 hover:bg-white/10 hover:text-white"
-    }`;
-
-  const handleLogout = async () => {
-    const confirmed = await confirmAction({
-      title: "Logout?",
-      text: "Do you want to leave the admin panel?",
-      confirmText: "Yes, logout",
-    });
-
-    if (!confirmed) return;
-
+  const handleLogout = () => {
+    logout();
     navigate("/login", { replace: true });
+  };
+
+  const renderLink = (item) => {
+    const Icon = item.icon;
+
+    return (
+      <NavLink
+        key={item.path}
+        to={item.path}
+        end={item.end}
+        onClick={onClose}
+        title={collapsed ? item.label : undefined}
+        aria-label={item.label}
+        className={({ isActive }) =>
+          `flex min-h-10 items-center gap-3
+          rounded-lg px-3 py-2.5
+          text-sm font-medium
+          transition-colors duration-200
+          ${
+            isActive
+              ? "bg-campus-secondary text-campus-primary"
+              : "text-campus-muted hover:bg-campus-surface hover:text-campus-text"
+          }
+          ${collapsed ? "lg:justify-center lg:px-2" : ""}`
+        }
+      >
+        <Icon size={19} strokeWidth={1.8} className="shrink-0" />
+
+        <span className={`truncate ${collapsed ? "lg:hidden" : ""}`}>
+          {item.label}
+        </span>
+      </NavLink>
+    );
   };
 
   return (
@@ -61,120 +103,148 @@ const AdminSidebar = ({ isOpen, onClose }) => {
       {/* MOBILE OVERLAY */}
 
       {isOpen && (
-        <div
+        <button
+          type="button"
+          aria-label="Close sidebar"
           onClick={onClose}
-          className="fixed inset-0 bg-black/40 backdrop-blur-sm z-40 lg:hidden"
+          className="fixed inset-0 z-50
+            bg-black/40 backdrop-blur-sm lg:hidden"
         />
       )}
 
       {/* SIDEBAR */}
 
       <aside
-        className={`fixed top-0 left-0 z-50 w-64 h-dvh bg-campus-secondary text-white flex flex-col transition-transform duration-300 lg:sticky lg:top-0 lg:translate-x-0 lg:shrink-0 ${
-          isOpen ? "translate-x-0" : "-translate-x-full"
-        }`}
+        className={`
+          fixed inset-y-0 left-0 z-[60]
+          flex h-dvh w-64 shrink-0 flex-col
+          border-r border-campus-border
+          bg-campus-card text-campus-text
+          transition-[width,transform,visibility]
+          duration-200 motion-reduce:transition-none
+
+          lg:sticky lg:top-0 lg:z-30
+          lg:visible lg:translate-x-0
+
+          ${isOpen ? "visible translate-x-0" : "invisible -translate-x-full"}
+
+          ${collapsed ? "lg:w-16" : "lg:w-60"}
+        `}
       >
-        {/* LOGO */}
+        {/* BRAND */}
 
-        <div className="flex items-center justify-between px-5 h-20 border-b border-white/10">
-          <Link
-            to="/admin"
-            onClick={onClose}
-            className="flex items-center gap-3"
+        <div
+          className={`flex h-16 shrink-0
+            items-center gap-3 border-b
+            border-campus-border px-4
+            ${collapsed ? "lg:justify-center lg:px-0" : ""}`}
+        >
+          <div
+            className="flex size-9 shrink-0
+              items-center justify-center
+              rounded-xl bg-campus-primary
+              text-campus-on-primary"
           >
-            <div className="w-10 h-10 rounded-xl bg-campus-primary flex items-center justify-center">
-              <MessagesSquare size={23} />
-            </div>
+            <MessagesSquare size={21} />
+          </div>
 
-            <span className="text-xl font-bold tracking-tight">
-              campusbuzz.
-            </span>
-          </Link>
+          <span
+            className={`flex-1 text-lg
+              font-bold tracking-tight
+              ${collapsed ? "lg:hidden" : ""}`}
+          >
+            campusbuzz.
+          </span>
 
           <button
             type="button"
             onClick={onClose}
             aria-label="Close sidebar"
-            className="lg:hidden text-white/70"
+            className="campus-icon-button lg:hidden"
           >
-            <X size={22} />
+            <X size={20} />
           </button>
         </div>
 
-        {/* ADMIN BADGE */}
+        {/* SCROLLABLE NAVIGATION */}
 
-        <div className="mx-4 mt-5 bg-white/5 border border-white/10 rounded-xl p-3 flex items-center gap-3">
-          <ShieldCheck size={23} className="text-white/80" />
+        <div className="min-h-0 flex-1 overflow-y-auto px-3 py-5">
+          {/* ADMIN WORKSPACE */}
 
-          <div>
-            <p className="text-sm font-semibold">Administration</p>
+          <div
+            className={`mb-6 flex items-center gap-3
+              rounded-lg bg-campus-surface p-3
+              ${collapsed ? "lg:justify-center lg:p-2" : ""}`}
+            title="Administration"
+          >
+            <ShieldCheck size={21} className="shrink-0 text-campus-primary" />
 
-            <p className="text-xs text-white/50 mt-1">Management Console</p>
+            <div className={`min-w-0 ${collapsed ? "lg:hidden" : ""}`}>
+              <p className="text-sm font-semibold">Administration</p>
+
+              <p className="mt-0.5 text-[11px] text-campus-muted">
+                Management workspace
+              </p>
+            </div>
           </div>
-        </div>
 
-        {/* NAVIGATION */}
+          {/* MANAGEMENT LINKS */}
 
-        <div className="flex-1 overflow-y-auto px-4 py-6">
-          <p className="text-xs font-semibold tracking-wider text-white/40 px-3 mb-3">
-            MANAGEMENT
-          </p>
+          <nav aria-label="Admin management">
+            <p
+              className={`mb-2 px-3 text-[10px]
+                font-semibold uppercase
+                tracking-wider text-campus-muted
+                ${collapsed ? "lg:hidden" : ""}`}
+            >
+              Management
+            </p>
 
-          <nav className="space-y-1">
-            {navigation.map(({ name, path, icon: Icon }) => (
-              <NavLink
-                key={path}
-                to={path}
-                end={path === "/admin"}
-                onClick={onClose}
-                className={linkClasses}
-              >
-                <Icon size={20} />
-                {name}
-              </NavLink>
-            ))}
+            <div className="space-y-1">{managementLinks.map(renderLink)}</div>
           </nav>
 
-          {/* ACCOUNT */}
+          <div className="my-5 border-t border-campus-border" />
 
-          <p className="text-xs font-semibold tracking-wider text-white/40 px-3 mt-8 mb-3">
-            ACCOUNT
-          </p>
+          {/* ACCOUNT LINKS */}
 
-          <nav className="space-y-1">
-            <NavLink
-              to="/admin/settings"
-              onClick={onClose}
-              className={linkClasses}
+          <nav aria-label="Admin account">
+            <p
+              className={`mb-2 px-3 text-[10px]
+                font-semibold uppercase
+                tracking-wider text-campus-muted
+                ${collapsed ? "lg:hidden" : ""}`}
             >
-              <Settings size={20} />
-              Settings
-            </NavLink>
+              Account
+            </p>
 
-            <Link
-              to="/"
-              onClick={onClose}
-              className="flex items-center gap-3 px-4 py-3 rounded-xl text-sm text-white/70 hover:bg-white/10 hover:text-white"
-            >
-              <ExternalLink size={20} />
-              Student View
-            </Link>
+            <div className="space-y-1">{accountLinks.map(renderLink)}</div>
           </nav>
         </div>
 
-        {/* LOGOUT */}
+        {/* SIDEBAR FOOTER */}
 
-        <div className="p-4 border-t border-white/10">
+        <div className="shrink-0 border-t border-campus-border p-3">
           <button
             type="button"
             onClick={handleLogout}
-            className="w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm text-white/70 hover:bg-campus-primary hover:text-white transition-colors"
+            aria-label="Logout"
+            title={collapsed ? "Logout" : undefined}
+            className={`flex w-full items-center gap-3
+              rounded-lg px-3 py-2.5
+              text-sm font-medium text-campus-danger
+              transition-colors hover:bg-campus-danger/10
+              ${collapsed ? "lg:justify-center lg:px-2" : ""}`}
           >
-            <LogOut size={20} />
-            Logout
+            <LogOut size={19} strokeWidth={1.8} className="shrink-0" />
+
+            <span className={collapsed ? "lg:hidden" : ""}>Logout</span>
           </button>
 
-          <p className="text-center text-xs text-white/30 mt-4">
+          <p
+            className={`mt-3 text-center
+              text-[10px] text-campus-muted
+              ${collapsed ? "lg:hidden" : ""}`}
+          >
             CampusBuzz © {new Date().getFullYear()}
           </p>
         </div>

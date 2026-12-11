@@ -39,25 +39,29 @@ const App = () => {
     <>
       <Toaster
         position="top-right"
-        containerStyle={{ zIndex: 200 }}
+        containerStyle={{
+          zIndex: 200,
+        }}
         toastOptions={{
           duration: 3000,
           style: {
-            background: "#161B22",
-            color: "#F0F6FC",
-            border: "1px solid #30363D",
-            borderRadius: "12px",
+            background: "var(--campus-card)",
+            color: "var(--campus-text)",
+            border: "1px solid var(--campus-border)",
+            borderRadius: "10px",
+            fontSize: "14px",
+            padding: "12px 16px",
           },
           success: {
             iconTheme: {
-              primary: "#22C55E",
-              secondary: "#161B22",
+              primary: "var(--campus-success)",
+              secondary: "var(--campus-card)",
             },
           },
           error: {
             iconTheme: {
-              primary: "#EF4444",
-              secondary: "#161B22",
+              primary: "var(--campus-danger)",
+              secondary: "var(--campus-card)",
             },
           },
         }}

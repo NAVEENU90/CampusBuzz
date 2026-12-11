@@ -1,59 +1,64 @@
 import { useState, useEffect } from "react";
 import { NavLink, useLocation } from "react-router-dom";
+
 import {
   House,
   Compass,
   MessagesSquare,
-  GraduationCap,
   User,
   Settings,
+  ChevronDown,
   Plus,
   X,
-  LoaderCircle,
+  RefreshCw,
 } from "lucide-react";
 
 import { useAuth } from "../../context/AuthContext";
 import { getCommunities } from "../../services/communityService";
 
-const Sidebar = ({ isOpen, onClose }) => {
+import CommunityIcon from "../common/CommunityIcon";
+import { SidebarSkeleton, Skeleton } from "../common/Skeleton";
+
+const Sidebar = ({ isOpen, onClose, collapsed = false }) => {
   const { user } = useAuth();
   const location = useLocation();
 
   const [communities, setCommunities] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
+  const [expanded, setExpanded] = useState(true);
+  const [retry, setRetry] = useState(0);
 
   // FETCH COMMUNITIES
 
   useEffect(() => {
     let cancelled = false;
+    let requestId = 0;
 
     const fetchCommunities = async () => {
+      const currentRequest = ++requestId;
+
       try {
         setLoading(true);
         setError(false);
 
         const data = await getCommunities();
 
-        if (!cancelled) {
-          setCommunities(data);
+        if (!cancelled && currentRequest === requestId) {
+          setCommunities(data || []);
         }
-      } catch (error) {
-        console.error(error);
-
-        if (!cancelled) {
+      } catch {
+        if (!cancelled && currentRequest === requestId) {
           setError(true);
         }
       } finally {
-        if (!cancelled) {
+        if (!cancelled && currentRequest === requestId) {
           setLoading(false);
         }
       }
     };
 
-    if (user?._id) {
-      fetchCommunities();
-    }
+    fetchCommunities();
 
     window.addEventListener("communities:updated", fetchCommunities);
 
@@ -62,43 +67,59 @@ const Sidebar = ({ isOpen, onClose }) => {
 
       window.removeEventListener("communities:updated", fetchCommunities);
     };
-  }, [user?._id, location.pathname]);
+  }, [user?._id, location.pathname, retry]);
 
   // FILTER JOINED COMMUNITIES
 
   const joinedCommunities = communities.filter(
     (community) =>
       !!user?._id &&
-      community.members?.some(
-        (member) => String(member?._id || member) === String(user._id),
+      (community.members || []).some(
+        (member) => String(member._id || member) === String(user._id),
       ),
   );
 
-  // MAIN NAVIGATION
+  // CLOSE MOBILE SIDEBAR WITH ESCAPE
 
-  const navigation = [
-    { name: "Home", icon: House, path: "/" },
-    {
-      name: "Explore",
-      icon: Compass,
-      path: "/communities",
-    },
-  ];
+  useEffect(() => {
+    if (!isOpen) return;
 
-  // ACCOUNT NAVIGATION
+    const handleEscape = (event) => {
+      if (event.key === "Escape") {
+        onClose?.();
+      }
+    };
 
-  const account = [
-    { name: "My Profile", icon: User, path: "/profile" },
-    { name: "Settings", icon: Settings, path: "/settings" },
-  ];
+    document.addEventListener("keydown", handleEscape);
+
+    return () => {
+      document.removeEventListener("keydown", handleEscape);
+    };
+  }, [isOpen, onClose]);
+
+  // NAVIGATION STYLING
 
   const linkClasses = ({ isActive }) =>
-    `flex items-center gap-3 px-3 py-3 rounded-xl text-sm
-    font-medium transition-colors duration-200 ${
+    `flex min-h-11 items-center gap-3 rounded-lg
+    px-3 py-2 text-sm font-medium
+    transition-colors duration-150
+    ${collapsed ? "lg:justify-center lg:px-2" : ""}
+    ${
       isActive
-        ? "bg-campus-primary/10 text-campus-primary"
-        : "text-campus-text hover:bg-campus-bg"
+        ? "bg-campus-surface text-campus-primary"
+        : "text-campus-muted hover:bg-campus-surface hover:text-campus-text"
     }`;
+
+  const labelClasses = `
+    min-w-0 truncate
+    ${collapsed ? "lg:hidden" : ""}
+  `;
+
+  const sectionClasses = `
+    px-3 text-[11px] font-semibold
+    uppercase tracking-wider text-campus-muted
+    ${collapsed ? "lg:hidden" : ""}
+  `;
 
   return (
     <>
@@ -107,7 +128,7 @@ const Sidebar = ({ isOpen, onClose }) => {
       {isOpen && (
         <div
           onClick={onClose}
-          className="fixed inset-0 bg-black/40 backdrop-blur-sm z-50 lg:hidden"
+          className="fixed inset-0 z-50 bg-black/50 lg:hidden"
         />
       )}
 
@@ -115,176 +136,234 @@ const Sidebar = ({ isOpen, onClose }) => {
 
       <aside
         className={`
-          fixed top-0 left-0 z-60
-          h-dvh w-64
-          bg-campus-card border-r border-campus-border
-          flex flex-col
-          transition-transform duration-300 ease-in-out
-          lg:sticky lg:top-18 lg:z-30
-          lg:h-[calc(100dvh-72px)]
-          lg:shrink-0 lg:translate-x-0
-          ${isOpen ? "translate-x-0" : "-translate-x-full"}
+          fixed left-0 top-0 z-[60]
+          flex h-dvh w-64 shrink-0 flex-col
+          border-r border-campus-border
+          bg-campus-bg
+          transition-[width,transform,visibility]
+          duration-200
+
+          lg:sticky lg:top-14 lg:z-30
+          lg:h-[calc(100dvh-56px)]
+          lg:visible lg:translate-x-0
+
+          ${collapsed ? "lg:w-16" : "lg:w-60"}
+
+          ${isOpen ? "visible translate-x-0" : "invisible -translate-x-full"}
         `}
       >
         {/* MOBILE HEADER */}
 
-        <div className="lg:hidden flex items-center justify-between p-5 border-b border-campus-border">
-          <h2 className="text-lg font-bold">
-            campus
-            <span className="text-campus-primary">buzz.</span>
-          </h2>
+        <div className="flex h-16 shrink-0 items-center justify-between border-b border-campus-border px-4 lg:hidden">
+          <div className="flex items-center gap-2">
+            <MessagesSquare size={24} className="text-campus-primary" />
+
+            <span className="text-lg font-bold">campusbuzz</span>
+          </div>
 
           <button
             type="button"
             onClick={onClose}
             aria-label="Close sidebar"
-            className="p-2 rounded-lg hover:bg-campus-bg"
+            className="campus-icon-button"
           >
-            <X size={22} />
+            <X size={21} />
           </button>
         </div>
 
-        {/* SCROLLABLE CONTENT */}
+        {/* NAVIGATION */}
 
-        <div className="flex-1 overflow-y-auto px-4 py-6">
-          {/* MAIN NAVIGATION */}
+        <nav
+          aria-label="Main navigation"
+          className="min-h-0 flex-1 overflow-y-auto px-2 py-4"
+        >
+          {/* MAIN LINKS */}
 
-          <div>
-            <p className="px-3 mb-3 text-xs font-semibold tracking-wider text-campus-muted uppercase">
-              Menu
-            </p>
+          <div className="space-y-1">
+            <NavLink
+              to="/"
+              end
+              onClick={onClose}
+              className={linkClasses}
+              title="Home"
+              aria-label="Home"
+            >
+              <House size={21} strokeWidth={1.8} />
 
-            <nav className="space-y-1">
-              {navigation.map(({ name, icon: Icon, path }) => (
-                <NavLink
-                  key={path}
-                  to={path}
-                  end
-                  onClick={onClose}
-                  className={linkClasses}
-                >
-                  <Icon size={20} strokeWidth={1.8} />
+              <span className={labelClasses}>Home</span>
+            </NavLink>
 
-                  <span>{name}</span>
-                </NavLink>
-              ))}
-            </nav>
+            <NavLink
+              to="/communities"
+              end
+              onClick={onClose}
+              className={linkClasses}
+              title="Explore communities"
+              aria-label="Explore communities"
+            >
+              <Compass size={21} strokeWidth={1.8} />
+
+              <span className={labelClasses}>Explore</span>
+            </NavLink>
           </div>
 
-          <div className="my-6 border-t border-campus-border" />
+          <div className="my-4 border-t border-campus-border" />
 
-          {/* JOINED COMMUNITIES */}
+          {/* COMMUNITY SECTION */}
 
-          <div>
-            <div className="flex items-center justify-between px-3 mb-3">
-              <p className="text-xs font-semibold tracking-wider text-campus-muted uppercase">
-                Your Communities
-              </p>
+          <button
+            type="button"
+            aria-expanded={expanded}
+            onClick={() => setExpanded((prev) => !prev)}
+            className={`
+              mb-2 flex w-full items-center
+              justify-between px-3 py-2
+              text-[11px] font-semibold uppercase
+              tracking-wider text-campus-muted
+              ${collapsed ? "lg:hidden" : ""}
+            `}
+          >
+            Your communities
+            <ChevronDown
+              size={15}
+              className={`transition-transform ${expanded ? "" : "-rotate-90"}`}
+            />
+          </button>
 
-              <NavLink
-                to="/communities"
-                onClick={onClose}
-                aria-label="Explore communities"
-                className="p-1 rounded-md text-campus-muted hover:text-campus-primary hover:bg-campus-primary/5"
-              >
-                <Plus size={17} />
-              </NavLink>
-            </div>
+          <div
+            className={`
+              space-y-1
+              ${expanded ? "" : collapsed ? "hidden lg:block" : "hidden"}
+            `}
+          >
+            {/* COMMUNITY SKELETONS */}
 
             {loading ? (
-              <div className="flex justify-center py-5">
-                <LoaderCircle
-                  size={20}
-                  className="animate-spin text-campus-primary"
-                />
-              </div>
-            ) : error ? (
-              <p className="px-3 py-4 text-xs text-red-400">
-                Unable to load communities.
-              </p>
-            ) : joinedCommunities.length > 0 ? (
-              <nav className="space-y-1">
-                {joinedCommunities.map((community) => (
-                  <NavLink
-                    key={community._id}
-                    to={`/communities/${community._id}`}
-                    onClick={onClose}
-                    className={linkClasses}
-                  >
-                    <div className="w-8 h-8 shrink-0 rounded-lg bg-campus-primary/10 text-campus-primary flex items-center justify-center">
-                      {community.icon ? (
-                        <span className="text-lg">{community.icon}</span>
-                      ) : (
-                        <MessagesSquare size={17} />
-                      )}
-                    </div>
-
-                    <span className="truncate">{community.name}</span>
-                  </NavLink>
-                ))}
-              </nav>
-            ) : (
-              <div className="px-3 py-4">
-                <p className="text-xs text-campus-muted leading-relaxed">
-                  You haven't joined any communities yet.
-                </p>
-
-                <NavLink
-                  to="/communities"
-                  onClick={onClose}
-                  className="inline-block mt-3 text-xs font-semibold text-campus-primary hover:underline"
+              <>
+                <div
+                  className={`
+                    px-2
+                    ${collapsed ? "lg:hidden" : ""}
+                  `}
                 >
-                  Explore Communities
-                </NavLink>
-              </div>
-            )}
-          </div>
+                  <SidebarSkeleton count={4} />
+                </div>
 
-          <div className="my-6 border-t border-campus-border" />
+                {collapsed && (
+                  <div className="hidden flex-col items-center gap-4 py-2 lg:flex">
+                    {Array.from({ length: 4 }).map((_, index) => (
+                      <Skeleton key={index} className="size-8 rounded-full" />
+                    ))}
+                  </div>
+                )}
+              </>
+            ) : error ? (
+              <button
+                type="button"
+                onClick={() => setRetry((prev) => prev + 1)}
+                className="flex w-full items-center justify-center gap-2 rounded-lg px-2 py-3 text-xs text-campus-muted hover:bg-campus-surface"
+                title="Retry loading communities"
+                aria-label="Retry loading communities"
+              >
+                <RefreshCw size={16} />
 
-          {/* ACCOUNT */}
-
-          <div>
-            <p className="px-3 mb-3 text-xs font-semibold tracking-wider text-campus-muted uppercase">
-              Account
-            </p>
-
-            <nav className="space-y-1">
-              {account.map(({ name, icon: Icon, path }) => (
+                <span className={labelClasses}>Try again</span>
+              </button>
+            ) : joinedCommunities.length === 0 ? (
+              <p
+                className={`
+                  px-3 py-2 text-xs leading-relaxed
+                  text-campus-muted
+                  ${collapsed ? "lg:hidden" : ""}
+                `}
+              >
+                Your joined communities will appear here.
+              </p>
+            ) : (
+              joinedCommunities.map((community) => (
                 <NavLink
-                  key={path}
-                  to={path}
+                  key={community._id}
+                  to={`/communities/${community._id}`}
                   onClick={onClose}
                   className={linkClasses}
+                  title={community.name}
+                  aria-label={community.name}
                 >
-                  <Icon size={20} strokeWidth={1.8} />
+                  <CommunityIcon community={community} size="sm" />
 
-                  <span>{name}</span>
+                  <span className={labelClasses}>{community.name}</span>
                 </NavLink>
-              ))}
-            </nav>
+              ))
+            )}
+
+            {/* DISCOVER COMMUNITIES */}
+
+            <NavLink
+              to="/communities"
+              onClick={onClose}
+              title="Discover communities"
+              aria-label="Discover communities"
+              className={`
+                flex min-h-11 items-center gap-3
+                rounded-lg px-3 py-2 text-sm
+                text-campus-muted
+                hover:bg-campus-surface
+                hover:text-campus-primary
+                ${collapsed ? "lg:justify-center lg:px-2" : ""}
+              `}
+            >
+              <div className="flex size-8 shrink-0 items-center justify-center rounded-full border border-dashed border-campus-border">
+                <Plus size={17} />
+              </div>
+
+              <span className={labelClasses}>Discover communities</span>
+            </NavLink>
           </div>
-        </div>
 
-        {/* BOTTOM SECTION */}
+          <div className="my-4 border-t border-campus-border" />
 
-        <div className="p-4 border-t border-campus-border">
-          <div className="bg-campus-bg rounded-2xl p-4">
-            <div className="w-9 h-9 bg-campus-primary/10 rounded-xl flex items-center justify-center mb-3">
-              <GraduationCap size={21} className="text-campus-primary" />
-            </div>
+          {/* ACCOUNT SECTION */}
 
-            <h3 className="text-sm font-bold">Your campus. Your voice.</h3>
+          <p className={`${sectionClasses} mb-2`}>Account</p>
 
-            <p className="text-xs text-campus-muted leading-relaxed mt-2">
-              Be part of the conversation and make campus life more connected.
-            </p>
+          <div className="space-y-1">
+            <NavLink
+              to="/profile"
+              onClick={onClose}
+              className={linkClasses}
+              title="Profile"
+              aria-label="Profile"
+            >
+              <User size={21} strokeWidth={1.8} />
+
+              <span className={labelClasses}>Profile</span>
+            </NavLink>
+
+            <NavLink
+              to="/settings"
+              onClick={onClose}
+              className={linkClasses}
+              title="Settings"
+              aria-label="Settings"
+            >
+              <Settings size={21} strokeWidth={1.8} />
+
+              <span className={labelClasses}>Settings</span>
+            </NavLink>
           </div>
+        </nav>
 
-          <p className="text-xs text-campus-muted text-center mt-4">
-            © {new Date().getFullYear()} CampusBuzz
-          </p>
-        </div>
+        {/* FOOTER */}
+
+        <footer
+          className={`
+            shrink-0 border-t border-campus-border
+            px-4 py-4 text-[11px] text-campus-muted
+            ${collapsed ? "lg:hidden" : ""}
+          `}
+        >
+          CampusBuzz © {new Date().getFullYear()}
+        </footer>
       </aside>
     </>
   );
