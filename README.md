@@ -280,11 +280,14 @@ Do not use the development seed credentials in production.
 - Cloud-based image uploads
 - Community moderators
 
-## Planned Deployment
+## Deployment
 
-- Frontend: Vercel
-- Backend: Render
-- Database: MongoDB Atlas
+| Service | Platform |
+|---------|----------|
+| Frontend | Vercel |
+| Backend | Render |
+| Database | MongoDB Atlas |
+| Version Control | GitHub |
 
 ## Author
 
@@ -295,5 +298,14 @@ MERN Stack Developer
 GitHub: [NAVEENU90](https://github.com/NAVEENU90)
 
 ---
+
+## Live Demo
+
+- [CampusBuzz Website](https://campus-buzz-ruby.vercel.app)
+- [Backend API](https://campusbuzz-api-2u5p.onrender.com/api/health)
+- [GitHub Repository](https://github.com/NAVEENU90/CampusBuzz)
+
+> The backend is hosted on Render and may experience
+> a cold start after periods of inactivity.
 
 CampusBuzz — Connect. Discuss. Belong.
